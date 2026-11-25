@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_community">Community</string>
+    <string name="menu_share">Share with friends</string>
+    <string name="menu_rate">Rate us</string>
+    <string name="menu_bug">Report a bug</string>
+    <string name="menu_coffee">Buy us a coffee</string>
+    <string name="share_title">Share €ashle</string>
+    <string name="share_text">Track your money with €ashle: %1$s</string>
+    <string name="bug_subject">€ashle bug report</string>
+    <string name="bug_body">Describe the problem here:\n\n\nIf it helps, attach a screenshot of the problem. Please hide or crop any balances or personal financial information first.\n\n---\nApp version: %1$s\nAndroid: %2$s\nDevice: %3$s</string>
+    <string name="no_app_found">No app found</string>
+    <string name="app_name">Cashle</string>
+    <string name="logo" translatable="false">€ASHle</string>
+    <string name="open_calendar">Calendar</string>
+    <string name="open_menu">Menu</string>
+    <string name="daily">Daily</string>
+    <string name="weekly">Weekly</string>
+    <string name="monthly">Monthly</string>
+    <string name="recent">Recent</string>
+    <string name="coming_soon">Coming soon</string>
+    <string name="cash">Cash</string>
+    <string name="no_transactions">No transactions yet</string>
+    <string name="menu_manage">Manage</string>
+    <string name="menu_data">Data</string>
+    <string name="menu_settings">Settings</string>
+    <string name="menu_add_transaction">Add transaction</string>
+    <string name="menu_banks">Add / remove bank</string>
+    <string name="menu_currencies">Add currency</string>
+    <string name="menu_limits">Set limits</string>
+    <string name="menu_backup">Backup &amp; restore</string>
+    <string name="menu_language">Language</string>
+    <string name="menu_theme">Theme</string>
+    <string name="menu_about">About Cashle</string>
+    <string name="add_transaction_title">Add transaction</string>
+    <string name="back">Back</string>
+    <string name="label_type">Transaction type</string>
+    <string-array name="transaction_types">
+    <item>Spend</item>
+    <item>Receive</item>
+    <item>Exchange</item>
+    <item>Transfer</item>
+    </string-array>
+    <string name="label_from">From</string>
+    <string name="label_to">To</string>
+    <string name="label_where">Where</string>
+    <string name="label_amount">Amount</string>
+    <string name="label_give">You give</string>
+    <string name="label_get">You get</string>
+    <string name="rate_label">Rate: 1 %1$s = ? %2$s</string>
+    <string name="fee_label">Fee in %1$s (optional)</string>
+    <string name="label_date">Date</string>
+    <string name="label_note">Note (optional)</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
+    <string name="err_amount">Enter an amount</string>
+    <string name="err_get">Enter the amount you get</string>
+    <string name="err_same_currency">Choose two different currencies</string>
+    <string name="err_two_accounts">You need at least two accounts to transfer</string>
+</resources>

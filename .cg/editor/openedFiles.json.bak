@@ -1,0 +1,21 @@
+{
+  "allFiles": [
+    {
+      "file": "/storage/emulated/0/CodeOnTheGoProjects/Cashle/app/src/main/java/com/rahat/cashle/MainActivity.java",
+      "selection": {
+        "end": {
+          "column": 1,
+          "index": 29,
+          "line": 2
+        },
+        "start": {
+          "column": 1,
+          "index": 29,
+          "line": 2
+        }
+      }
+    }
+  ],
+  "projectPath": "/storage/emulated/0/CodeOnTheGoProjects/Cashle",
+  "selectedFile": "/storage/emulated/0/CodeOnTheGoProjects/Cashle/app/src/main/java/com/rahat/cashle/MainActivity.java"
+}
