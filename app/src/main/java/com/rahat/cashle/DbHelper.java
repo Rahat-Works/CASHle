@@ -16,7 +16,7 @@ import java.util.Map;
 public class DbHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "cashle.db";
-    private static final int DB_VERSION = 2;
+    private static final int DB_VERSION = 3;
 
     // Adds sample accounts and transactions on the very first launch.
     // Set to false for an empty start (then clear the app's storage once).
@@ -38,6 +38,7 @@ public class DbHelper extends SQLiteOpenHelper {
         public String code;
         public String symbol;
         public double rateToTry;
+        public boolean archived;
     }
 
     public static class Tx {
@@ -73,7 +74,8 @@ public class DbHelper extends SQLiteOpenHelper {
                 + " name TEXT NOT NULL, is_cash INTEGER NOT NULL DEFAULT 0,"
                 + " archived INTEGER NOT NULL DEFAULT 0)");
         db.execSQL("CREATE TABLE currencies (code TEXT PRIMARY KEY,"
-                + " symbol TEXT NOT NULL, rate_to_try REAL NOT NULL)");
+                + " symbol TEXT NOT NULL, rate_to_try REAL NOT NULL,"
+                + " archived INTEGER NOT NULL DEFAULT 0)");
         db.execSQL("CREATE TABLE transactions (id INTEGER PRIMARY KEY AUTOINCREMENT,"
                 + " type TEXT NOT NULL, date TEXT NOT NULL, account_id INTEGER NOT NULL,"
                 + " amount INTEGER NOT NULL, currency TEXT NOT NULL,"
@@ -86,11 +88,18 @@ public class DbHelper extends SQLiteOpenHelper {
     }
 
     @Override
-    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        if (oldVersion < 2) {
+    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) 
+    {
+        if (oldVersion < 2) 
+        {
             db.execSQL("ALTER TABLE transactions ADD COLUMN rate REAL");
             db.execSQL("ALTER TABLE transactions ADD COLUMN fee INTEGER");
         }
+        
+       if (oldVersion < 3)
+       {
+            db.execSQL("ALTER TABLE currencies ADD COLUMN archived INTEGER NOT NULL DEFAULT 0");
+       }
     }
 
     private void seed(SQLiteDatabase db) {
@@ -261,19 +270,43 @@ public class DbHelper extends SQLiteOpenHelper {
         getWritableDatabase().update("currencies", cv, "code = ?", new String[]{code});
     }
 
-    public List<Currency> getCurrencies() {
-        List<Currency> list = new ArrayList<>();
-        Cursor c = getReadableDatabase().query("currencies", null, null, null, null, null, "rowid");
-        while (c.moveToNext()) {
-            Currency cur = new Currency();
-            cur.code = c.getString(c.getColumnIndexOrThrow("code"));
-            cur.symbol = c.getString(c.getColumnIndexOrThrow("symbol"));
-            cur.rateToTry = c.getDouble(c.getColumnIndexOrThrow("rate_to_try"));
-            list.add(cur);
-        }
-        c.close();
-        return list;
+    // Active currencies only (for pickers and the unit switch)
+public List<Currency> getCurrencies()
+     {
+       return queryCurrencies("archived = 0");
+     }
+
+// Everything, including archived (for symbols and totals)
+public List<Currency> getAllCurrencies() {
+    return queryCurrencies(null);
+}
+
+private List<Currency> queryCurrencies(String where) {
+    List<Currency> list = new ArrayList<>();
+    Cursor c = getReadableDatabase().query("currencies", null, where, null, null, null, "rowid");
+    while (c.moveToNext()) {
+        Currency cur = new Currency();
+        cur.code = c.getString(c.getColumnIndexOrThrow("code"));
+        cur.symbol = c.getString(c.getColumnIndexOrThrow("symbol"));
+        cur.rateToTry = c.getDouble(c.getColumnIndexOrThrow("rate_to_try"));
+        cur.archived = c.getInt(c.getColumnIndexOrThrow("archived")) == 1;
+        list.add(cur);
     }
+    c.close();
+    return list;
+}
+
+public void setCurrencyArchived(String code, boolean archived) {
+    ContentValues cv = new ContentValues();
+    cv.put("archived", archived ? 1 : 0);
+    getWritableDatabase().update("currencies", cv, "code = ?", new String[]{code});
+}
+
+public void setAccountArchived(long id, boolean archived) {
+    ContentValues cv = new ContentValues();
+    cv.put("archived", archived ? 1 : 0);
+    getWritableDatabase().update("accounts", cv, "id = ?", new String[]{String.valueOf(id)});
+}
 
     // ---------- transactions ----------
 
@@ -331,7 +364,7 @@ public class DbHelper extends SQLiteOpenHelper {
     // Everything converted into one currency, returned in major units (e.g. 1234.56)
     public double getGrandTotal(String displayCode) {
         Map<String, Currency> rates = new HashMap<>();
-        for (Currency cur : getCurrencies()) rates.put(cur.code, cur);
+        for (Currency cur : getAllCurrencies()) rates.put(cur.code, cur);
 
         double tryValue = 0;
         for (Map.Entry<String, Long> e : getTotals().entrySet()) {

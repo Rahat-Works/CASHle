@@ -1,4 +1,5 @@
 package com.rahat.cashle;
+
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -40,79 +41,81 @@ public class MainActivity extends AppCompatActivity {
     void soon() {
         Toast.makeText(this, R.string.coming_soon, Toast.LENGTH_SHORT).show();
     }
-    
-   
-static final String BUG_EMAIL = "rahatworks.dev@gmail.com";
 
-void addDivider(LinearLayout parent) {
-    View line = new View(this);
-    line.setBackgroundColor(0x66808080);
-    parent.addView(line, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
-}
+    static final String BUG_EMAIL = "rahatworks.dev@gmail.com";
 
-void addHeader(LinearLayout parent, int text) {
-    TextView t = new TextView(this);
-    t.setText(text);
-    t.setTextSize(13);
-    t.setAlpha(0.6f);
-    t.setPadding(dp(32), dp(20), dp(32), dp(4));
-    parent.addView(t);
-}
+    void addDivider(LinearLayout parent) {
+        View line = new View(this);
+        line.setBackgroundColor(0x66808080);
+        parent.addView(
+                line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+    }
 
-void addItem(LinearLayout parent, int text, View.OnClickListener click) {
-    TextView t = new TextView(this);
-    t.setText(text);
-    t.setTextSize(18);
-    t.setPadding(dp(32), dp(18), dp(32), dp(18));
-    t.setOnClickListener(click);
-    parent.addView(t);
-}
+    void addHeader(LinearLayout parent, int text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(13);
+        t.setAlpha(0.6f);
+        t.setPadding(dp(32), dp(20), dp(32), dp(4));
+        parent.addView(t);
+    }
 
-String playUrl() {
-    return "https://play.google.com/store/apps/details?id=" + getPackageName();
-}
+    void addItem(LinearLayout parent, int text, View.OnClickListener click) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(18);
+        t.setPadding(dp(32), dp(18), dp(32), dp(18));
+        t.setOnClickListener(click);
+        parent.addView(t);
+    }
 
-void shareApp() {
-    Intent i = new Intent(Intent.ACTION_SEND);
-    i.setType("text/plain");
-    i.putExtra(Intent.EXTRA_TEXT, getString(R.string.share_text, playUrl()));
-    startActivity(Intent.createChooser(i, getString(R.string.share_title)));
-}
+    String playUrl() {
+        return "https://play.google.com/store/apps/details?id=" + getPackageName();
+    }
 
-void rateApp() {
-    try {
-        startActivity(new Intent(Intent.ACTION_VIEW,
-                Uri.parse("market://details?id=" + getPackageName())));
-    } catch (ActivityNotFoundException e) {
+    void shareApp() {
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TEXT, getString(R.string.share_text, playUrl()));
+        startActivity(Intent.createChooser(i, getString(R.string.share_title)));
+    }
+
+    void rateApp() {
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(playUrl())));
-        } catch (ActivityNotFoundException e2) {
+            startActivity(
+                    new Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("market://details?id=" + getPackageName())));
+        } catch (ActivityNotFoundException e) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(playUrl())));
+            } catch (ActivityNotFoundException e2) {
+                Toast.makeText(this, R.string.no_app_found, Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    void reportBug() {
+        String version = "?";
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException ignored) {
+        }
+        String device = Build.MANUFACTURER + " " + Build.MODEL;
+
+        Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"));
+        i.putExtra(Intent.EXTRA_EMAIL, new String[] {BUG_EMAIL});
+        i.putExtra(Intent.EXTRA_SUBJECT, getString(R.string.bug_subject));
+        i.putExtra(
+                Intent.EXTRA_TEXT,
+                getString(R.string.bug_body, version, Build.VERSION.RELEASE, device));
+        try {
+            startActivity(i);
+        } catch (ActivityNotFoundException e) {
             Toast.makeText(this, R.string.no_app_found, Toast.LENGTH_SHORT).show();
         }
     }
-}
 
-void reportBug() {
-    String version = "?";
-    try {
-        version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-    } catch (PackageManager.NameNotFoundException ignored) {
-    }
-    String device = Build.MANUFACTURER + " " + Build.MODEL;
-
-    Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"));
-    i.putExtra(Intent.EXTRA_EMAIL, new String[]{BUG_EMAIL});
-    i.putExtra(Intent.EXTRA_SUBJECT, getString(R.string.bug_subject));
-    i.putExtra(Intent.EXTRA_TEXT, getString(R.string.bug_body,
-            version, Build.VERSION.RELEASE, device));
-    try {
-        startActivity(i);
-    } catch (ActivityNotFoundException e) {
-        Toast.makeText(this, R.string.no_app_found, Toast.LENGTH_SHORT).show();
-    }
-}
-    
     // 25000 -> "250", 25050 -> "250.50"
     String money(long minor) {
         if (minor % 100 == 0) {
@@ -149,17 +152,26 @@ void reportBug() {
         ViewGroup.LayoutParams lp = panel.getLayoutParams();
         lp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.8f);
         panel.setLayoutParams(lp);
-        
-       // Menu
+
+        // Menu
         LinearLayout menuList = findViewById(R.id.menu_list);
 
         addHeader(menuList, R.string.menu_manage);
-        
-       addItem(menuList, R.string.menu_add_transaction, v -> {
-    startActivity(new Intent(this, AddTransactionActivity.class));
-});
-        addItem(menuList, R.string.menu_banks, v -> soon());
-        addItem(menuList, R.string.menu_currencies, v -> soon());
+
+        addItem(
+                menuList,
+                R.string.menu_add_transaction,
+                v -> {
+                    startActivity(new Intent(this, AddTransactionActivity.class));
+                });
+        addItem(
+                menuList,
+                R.string.menu_banks,
+                v -> startActivity(new Intent(this, BanksActivity.class)));
+        addItem(
+                menuList,
+                R.string.menu_currencies,
+                v -> startActivity(new Intent(this, CurrenciesActivity.class)));
         addItem(menuList, R.string.menu_limits, v -> soon());
 
         addDivider(menuList);
@@ -191,14 +203,14 @@ void reportBug() {
         super.onResume();
         refresh();
     }
-    
-   @Override
-protected void onStop() {
-    super.onStop();
-    if (drawer != null && drawer.isDrawerOpen(Gravity.END)) {
-        drawer.closeDrawer(Gravity.END, false);
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (drawer != null && drawer.isDrawerOpen(Gravity.END)) {
+            drawer.closeDrawer(Gravity.END, false);
+        }
     }
-}
 
     void refresh() {
         loadLookups();
@@ -210,13 +222,15 @@ protected void onStop() {
     void loadLookups() {
         currencies = db.getCurrencies();
         currencyMap.clear();
-        for (DbHelper.Currency c : currencies) currencyMap.put(c.code, c);
+        for (DbHelper.Currency c : db.getAllCurrencies()) currencyMap.put(c.code, c);
 
         accountMap.clear();
         for (DbHelper.Account a : db.getAccounts(true)) accountMap.put(a.id, a);
 
         displayCode = db.getSetting("display_currency", "TRY");
-        if (!currencyMap.containsKey(displayCode)) displayCode = "TRY";
+        boolean active = false;
+        for (DbHelper.Currency c : currencies) if (c.code.equals(displayCode)) active = true;
+        if (!active) displayCode = "TRY";
     }
 
     void showTotal() {
@@ -261,8 +275,8 @@ protected void onStop() {
         View row = getLayoutInflater().inflate(R.layout.row_limit, bars, false);
         ((TextView) row.findViewById(R.id.limit_label)).setText(label);
         ((ProgressBar) row.findViewById(R.id.limit_bar)).setProgress(percent);
-        ((TextView) row.findViewById(R.id.limit_value)).setText(
-                money(spent) + " / " + money(limit) + " " + symbol("TRY"));
+        ((TextView) row.findViewById(R.id.limit_value))
+                .setText(money(spent) + " / " + money(limit) + " " + symbol("TRY"));
         bars.addView(row);
     }
 
@@ -296,10 +310,19 @@ protected void onStop() {
             case DbHelper.EXPENSE:
                 return "-" + amount + "   " + accountName(t.accountId);
             case DbHelper.EXCHANGE:
-                return amount + " → " + money(t.toAmount) + " " + symbol(t.toCurrency)
-                        + "   " + accountName(t.accountId);
+                return amount
+                        + " → "
+                        + money(t.toAmount)
+                        + " "
+                        + symbol(t.toCurrency)
+                        + "   "
+                        + accountName(t.accountId);
             default:
-                return amount + "   " + accountName(t.accountId) + " → " + accountName(t.toAccountId);
+                return amount
+                        + "   "
+                        + accountName(t.accountId)
+                        + " → "
+                        + accountName(t.toAccountId);
         }
     }
 

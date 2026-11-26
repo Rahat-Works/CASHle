@@ -57,4 +57,22 @@
     <string name="err_get">Enter the amount you get</string>
     <string name="err_same_currency">Choose two different currencies</string>
     <string name="err_two_accounts">You need at least two accounts to transfer</string>
+    <string name="title_banks">Banks</string>
+    <string name="title_currencies">Currencies</string>
+    <string name="add_bank">Add bank</string>
+    <string name="add_currency">Add currency</string>
+    <string name="bank_name">Bank name</string>
+    <string name="rename">Rename</string>
+    <string name="archive">Remove</string>
+    <string name="restore">Restore</string>
+    <string name="edit_rate">Edit rate</string>
+    <string name="archived_tag">removed</string>
+    <string name="archive_bank_msg">%1$s will be hidden. Its history stays, but its balance no longer counts toward your total.</string>
+    <string name="archive_currency_msg">%1$s will be hidden from menus. Its history and balances stay.</string>
+    <string name="currency_code">Code (e.g. GBP)</string>
+    <string name="currency_symbol">Symbol (e.g. £)</string>
+    <string name="rate_hint">Rate (1 unit = ? TRY)</string>
+    <string name="err_name">Enter a name</string>
+    <string name="err_exists">Already exists</string>
+    <string name="err_currency">Enter a code, symbol and rate</string>
 </resources>
