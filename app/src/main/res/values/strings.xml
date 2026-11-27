@@ -71,8 +71,10 @@
     <string name="archive_currency_msg">%1$s will be hidden from menus. Its history and balances stay.</string>
     <string name="currency_code">Code (e.g. GBP)</string>
     <string name="currency_symbol">Symbol (e.g. £)</string>
-    <string name="rate_hint">Rate (1 unit = ? TRY)</string>
+    <string name="rate_hint">Rate (1 unit = ? %1$s)</string>
+    <string name="main_tag">main</string>
     <string name="err_name">Enter a name</string>
     <string name="err_exists">Already exists</string>
     <string name="err_currency">Enter a code, symbol and rate</string>
+    <string name="set_as_main">Set as main</string>
 </resources>

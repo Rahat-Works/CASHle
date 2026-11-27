@@ -32,7 +32,8 @@ public class MainActivity extends AppCompatActivity {
     List<DbHelper.Currency> currencies;
     Map<String, DbHelper.Currency> currencyMap = new HashMap<>();
     Map<Long, DbHelper.Account> accountMap = new HashMap<>();
-    String displayCode = "TRY";
+    String mainCode = DbHelper.DEFAULT_MAIN_CURRENCY;
+    String displayCode = DbHelper.DEFAULT_MAIN_CURRENCY;
 
     int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density);
@@ -227,10 +228,10 @@ public class MainActivity extends AppCompatActivity {
         accountMap.clear();
         for (DbHelper.Account a : db.getAccounts(true)) accountMap.put(a.id, a);
 
-        displayCode = db.getSetting("display_currency", "TRY");
+        displayCode = db.getSetting("display_currency", mainCode);
         boolean active = false;
         for (DbHelper.Currency c : currencies) if (c.code.equals(displayCode)) active = true;
-        if (!active) displayCode = "TRY";
+        if (!active) displayCode = mainCode;
     }
 
     void showTotal() {
@@ -262,9 +263,9 @@ public class MainActivity extends AppCompatActivity {
         monthCal.set(Calendar.DAY_OF_MONTH, 1);
         String monthStart = DbHelper.dateOf(monthCal);
 
-        addBar(R.string.daily, db.getSpentTry(today, today), "daily_limit");
-        addBar(R.string.weekly, db.getSpentTry(weekStart, today), "weekly_limit");
-        addBar(R.string.monthly, db.getSpentTry(monthStart, today), "monthly_limit");
+        addBar(R.string.daily, db.getSpentMain(today, today), "daily_limit");
+        addBar(R.string.weekly, db.getSpentMain(weekStart, today), "weekly_limit");
+        addBar(R.string.monthly, db.getSpentMain(monthStart, today), "monthly_limit");
     }
 
     void addBar(int label, double spentTry, String limitKey) {
@@ -276,7 +277,7 @@ public class MainActivity extends AppCompatActivity {
         ((TextView) row.findViewById(R.id.limit_label)).setText(label);
         ((ProgressBar) row.findViewById(R.id.limit_bar)).setProgress(percent);
         ((TextView) row.findViewById(R.id.limit_value))
-                .setText(money(spent) + " / " + money(limit) + " " + symbol("TRY"));
+                .setText(money(spent) + " / " + money(limit) + " " + symbol(mainCode));
         bars.addView(row);
     }
 

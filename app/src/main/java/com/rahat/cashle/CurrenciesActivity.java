@@ -13,12 +13,15 @@ import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.math.MathContext;
 import java.util.Locale;
 
 public class CurrenciesActivity extends AppCompatActivity {
 
     DbHelper db;
     LinearLayout list;
+    String mainCode = DbHelper.DEFAULT_MAIN_CURRENCY;
 
     int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density);
@@ -60,15 +63,18 @@ public class CurrenciesActivity extends AppCompatActivity {
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(list);
-        root.addView(scroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(
+                scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(root);
         render();
     }
 
     String fmt(double rate) {
-        return BigDecimal.valueOf(rate).stripTrailingZeros().toPlainString();
+        if (rate == 0) return "0";
+        return new BigDecimal(rate, new MathContext(4, RoundingMode.HALF_UP))
+                .stripTrailingZeros()
+                .toPlainString();
     }
 
     double parseRate(String s) {
@@ -80,6 +86,10 @@ public class CurrenciesActivity extends AppCompatActivity {
     }
 
     EditText field(int hint, int type) {
+        return field(getString(hint), type);
+    }
+
+    EditText field(CharSequence hint, int type) {
         EditText e = new EditText(this);
         e.setHint(hint);
         e.setInputType(type);
@@ -96,16 +106,19 @@ public class CurrenciesActivity extends AppCompatActivity {
 
     void render() {
         list.removeAllViews();
+        mainCode = db.getMainCurrency();
         for (DbHelper.Currency c : db.getAllCurrencies()) {
             TextView row = new TextView(this);
+            boolean isMain = c.code.equals(mainCode);
             String text = c.symbol + "  " + c.code;
-            if (!c.code.equals("TRY")) text += "    1 = " + fmt(c.rateToTry) + " TRY";
+            if (!isMain) text += "    1 = " + fmt(c.rateToTry) + " " + mainCode;
+            if (isMain) text += "  (" + getString(R.string.main_tag) + ")";
             if (c.archived) text += "  (" + getString(R.string.archived_tag) + ")";
             row.setText(text);
             row.setTextSize(18);
             row.setAlpha(c.archived ? 0.5f : 1f);
             row.setPadding(dp(32), dp(18), dp(32), dp(18));
-            if (!c.code.equals("TRY")) row.setOnClickListener(v -> showOptions(c));
+            if (!isMain) row.setOnClickListener(v -> showOptions(c));
             list.addView(row);
         }
         TextView add = new TextView(this);
@@ -117,77 +130,102 @@ public class CurrenciesActivity extends AppCompatActivity {
     }
 
     void showOptions(DbHelper.Currency c) {
-        String[] items = {
-                getString(R.string.edit_rate),
-                getString(c.archived ? R.string.restore : R.string.archive)
-        };
-        new AlertDialog.Builder(this).setTitle(c.code).setItems(items, (d, which) -> {
-            if (which == 0) {
-                editRate(c);
-            } else if (c.archived) {
-                db.setCurrencyArchived(c.code, false);
-                render();
-            } else {
-                new AlertDialog.Builder(this)
-                        .setTitle(R.string.archive)
-                        .setMessage(getString(R.string.archive_currency_msg, c.code))
-                        .setPositiveButton(R.string.archive, (d2, w) -> {
-                            db.setCurrencyArchived(c.code, true);
-                            render();
+        String[] items =
+                c.archived
+                        ? new String[] {getString(R.string.edit_rate), getString(R.string.restore)}
+                        : new String[] {
+                            getString(R.string.edit_rate),
+                            getString(R.string.set_as_main),
+                            getString(R.string.archive)
+                        };
+        new AlertDialog.Builder(this)
+                .setTitle(c.code)
+                .setItems(
+                        items,
+                        (d, which) -> {
+                            if (which == 0) {
+                                editRate(c);
+                            } else if (c.archived) {
+                                db.setCurrencyArchived(c.code, false);
+                                render();
+                            } else if (which == 1) {
+                                db.setMainCurrency(c.code);
+                                render();
+                            } else {
+                                new AlertDialog.Builder(this)
+                                        .setTitle(R.string.archive)
+                                        .setMessage(
+                                                getString(R.string.archive_currency_msg, c.code))
+                                        .setPositiveButton(
+                                                R.string.archive,
+                                                (d2, w) -> {
+                                                    db.setCurrencyArchived(c.code, true);
+                                                    render();
+                                                })
+                                        .setNegativeButton(android.R.string.cancel, null)
+                                        .show();
+                            }
                         })
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show();
-            }
-        }).show();
+                .show();
     }
 
     void editRate(DbHelper.Currency c) {
-        EditText rate = field(R.string.rate_hint,
-                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        EditText rate =
+                field(
+                        getString(R.string.rate_hint, mainCode),
+                        InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         rate.setText(fmt(c.rateToTry));
         new AlertDialog.Builder(this)
                 .setTitle(c.code)
                 .setView(box(rate))
-                .setPositiveButton(R.string.save, (d, w) -> {
-                    double r = parseRate(rate.getText().toString());
-                    if (r <= 0) {
-                        toast(R.string.err_currency);
-                        return;
-                    }
-                    db.setRate(c.code, r);
-                    render();
-                })
+                .setPositiveButton(
+                        R.string.save,
+                        (d, w) -> {
+                            double r = parseRate(rate.getText().toString());
+                            if (r <= 0) {
+                                toast(R.string.err_currency);
+                                return;
+                            }
+                            db.setRate(c.code, r);
+                            render();
+                        })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
 
     void showAdd() {
-        EditText code = field(R.string.currency_code,
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        EditText code =
+                field(
+                        R.string.currency_code,
+                        InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
         EditText symbol = field(R.string.currency_symbol, InputType.TYPE_CLASS_TEXT);
-        EditText rate = field(R.string.rate_hint,
-                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        EditText rate =
+                field(
+                        getString(R.string.rate_hint, mainCode),
+                        InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
 
         new AlertDialog.Builder(this)
                 .setTitle(R.string.add_currency)
                 .setView(box(code, symbol, rate))
-                .setPositiveButton(R.string.save, (d, w) -> {
-                    String c = code.getText().toString().trim().toUpperCase(Locale.ROOT);
-                    String s = symbol.getText().toString().trim();
-                    double r = parseRate(rate.getText().toString());
-                    if (c.length() < 2 || s.isEmpty() || r <= 0) {
-                        toast(R.string.err_currency);
-                        return;
-                    }
-                    for (DbHelper.Currency existing : db.getAllCurrencies()) {
-                        if (existing.code.equals(c)) {
-                            toast(R.string.err_exists);
-                            return;
-                        }
-                    }
-                    db.addCurrency(c, s, r);
-                    render();
-                })
+                .setPositiveButton(
+                        R.string.save,
+                        (d, w) -> {
+                            String c = code.getText().toString().trim().toUpperCase(Locale.ROOT);
+                            String s = symbol.getText().toString().trim();
+                            double r = parseRate(rate.getText().toString());
+                            if (c.length() < 2 || s.isEmpty() || r <= 0) {
+                                toast(R.string.err_currency);
+                                return;
+                            }
+                            for (DbHelper.Currency existing : db.getAllCurrencies()) {
+                                if (existing.code.equals(c)) {
+                                    toast(R.string.err_exists);
+                                    return;
+                                }
+                            }
+                            db.addCurrency(c, s, r);
+                            render();
+                        })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
