@@ -39,6 +39,12 @@ public class MainActivity extends AppCompatActivity {
         return (int) (v * getResources().getDisplayMetrics().density);
     }
 
+    double rateOf(String code) {
+        if (code.equals(mainCode)) return 1.0;
+        DbHelper.Currency c = currencyMap.get(code);
+        return (c == null || c.rateToTry <= 0) ? 1.0 : c.rateToTry;
+    }
+
     void soon() {
         Toast.makeText(this, R.string.coming_soon, Toast.LENGTH_SHORT).show();
     }
@@ -151,7 +157,7 @@ public class MainActivity extends AppCompatActivity {
         // Menu panel takes 80% of the screen width
         View panel = findViewById(R.id.menu_panel);
         ViewGroup.LayoutParams lp = panel.getLayoutParams();
-        lp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.8f);
+        lp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.6f);
         panel.setLayoutParams(lp);
 
         // Menu
@@ -173,7 +179,7 @@ public class MainActivity extends AppCompatActivity {
                 menuList,
                 R.string.menu_currencies,
                 v -> startActivity(new Intent(this, CurrenciesActivity.class)));
-        addItem(menuList, R.string.menu_limits, v -> soon());
+        addItem(menuList, R.string.menu_limits, v -> startActivity(new Intent(this, LimitsActivity.class)));
 
         addDivider(menuList);
         addHeader(menuList, R.string.menu_data);
@@ -228,6 +234,7 @@ public class MainActivity extends AppCompatActivity {
         accountMap.clear();
         for (DbHelper.Account a : db.getAccounts(true)) accountMap.put(a.id, a);
 
+        mainCode = db.getMainCurrency();
         displayCode = db.getSetting("display_currency", mainCode);
         boolean active = false;
         for (DbHelper.Currency c : currencies) if (c.code.equals(displayCode)) active = true;
@@ -247,6 +254,7 @@ public class MainActivity extends AppCompatActivity {
         displayCode = currencies.get((index + 1) % currencies.size()).code;
         db.setSetting("display_currency", displayCode);
         showTotal();
+        showBars();
     }
 
     void showBars() {
@@ -268,16 +276,34 @@ public class MainActivity extends AppCompatActivity {
         addBar(R.string.monthly, db.getSpentMain(monthStart, today), "monthly_limit");
     }
 
-    void addBar(int label, double spentTry, String limitKey) {
-        long limit = Long.parseLong(db.getSetting(limitKey, "0"));
-        long spent = Math.round(spentTry * 100);
-        int percent = limit > 0 ? (int) Math.min(100, spent * 100 / limit) : 0;
+    void addBar(int label, double spentMain, String limitKey) {
+        long limitMain = Long.parseLong(db.getSetting(limitKey, "0"));
+        String amt = db.getSetting(limitKey + "_amt", "");
+        String cur = db.getSetting(limitKey + "_cur", mainCode);
+        double rate = rateOf(displayCode);
+
+        double limitShown;
+        if (limitMain <= 0) limitShown = 0;
+        else if (amt.isEmpty()) limitShown = limitMain / 100.0 / rate; // legacy value
+        else if (cur.equals(displayCode)) limitShown = Double.parseDouble(amt);
+        else limitShown = Double.parseDouble(amt) * rateOf(cur) / rate;
+
+        double spentShown = spentMain / rate;
+        int percent = limitShown > 0 ? (int) Math.min(100, spentShown * 100 / limitShown) : 0;
 
         View row = getLayoutInflater().inflate(R.layout.row_limit, bars, false);
         ((TextView) row.findViewById(R.id.limit_label)).setText(label);
         ((ProgressBar) row.findViewById(R.id.limit_bar)).setProgress(percent);
-        ((TextView) row.findViewById(R.id.limit_value))
-                .setText(money(spent) + " / " + money(limit) + " " + symbol(mainCode));
+        String sym = symbol(displayCode);
+        String valueText =
+                limitShown > 0
+                        ? money(Math.round(spentShown * 100))
+                                + " / "
+                                + money(Math.round(limitShown * 100))
+                                + " "
+                                + sym
+                        : money(Math.round(spentShown * 100)) + " " + sym;
+        ((TextView) row.findViewById(R.id.limit_value)).setText(valueText);
         bars.addView(row);
     }
 

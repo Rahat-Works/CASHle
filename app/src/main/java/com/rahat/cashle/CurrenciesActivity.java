@@ -174,14 +174,17 @@ public class CurrenciesActivity extends AppCompatActivity {
                 field(
                         getString(R.string.rate_hint, mainCode),
                         InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        rate.setText(fmt(c.rateToTry));
+        final String original = fmt(c.rateToTry);
+        rate.setText(original);
         new AlertDialog.Builder(this)
                 .setTitle(c.code)
                 .setView(box(rate))
                 .setPositiveButton(
                         R.string.save,
                         (d, w) -> {
-                            double r = parseRate(rate.getText().toString());
+                            String text = rate.getText().toString().trim();
+                            if (text.equals(original)) return; // untouched: keep exact rate
+                            double r = parseRate(text);
                             if (r <= 0) {
                                 toast(R.string.err_currency);
                                 return;

@@ -11,7 +11,9 @@
     <string name="bug_body">Describe the problem here:\n\n\nIf it helps, attach a screenshot of the problem. Please hide or crop any balances or personal financial information first.\n\n---\nApp version: %1$s\nAndroid: %2$s\nDevice: %3$s</string>
     <string name="no_app_found">No app found</string>
     <string name="app_name">Cashle</string>
-    <string name="logo" translatable="false">€ASHle</string>
+    <string
+            name="logo"
+            translatable="false">€ASHle</string>
     <string name="open_calendar">Calendar</string>
     <string name="open_menu">Menu</string>
     <string name="daily">Daily</string>
@@ -36,10 +38,10 @@
     <string name="back">Back</string>
     <string name="label_type">Transaction type</string>
     <string-array name="transaction_types">
-    <item>Spend</item>
-    <item>Receive</item>
-    <item>Exchange</item>
-    <item>Transfer</item>
+        <item>Spend</item>
+        <item>Receive</item>
+        <item>Exchange</item>
+        <item>Transfer</item>
     </string-array>
     <string name="label_from">From</string>
     <string name="label_to">To</string>
@@ -77,4 +79,7 @@
     <string name="err_exists">Already exists</string>
     <string name="err_currency">Enter a code, symbol and rate</string>
     <string name="set_as_main">Set as main</string>
+    <string name="title_limits">Limits</string>
+    <string name="limit_hint">No limit</string>
+    <string name="limits_saved">Limits saved</string>
 </resources>

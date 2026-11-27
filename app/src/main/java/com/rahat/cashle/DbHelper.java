@@ -455,20 +455,39 @@ public class DbHelper extends SQLiteOpenHelper {
 
     // Makes `code` the main currency. All rates and limits are rebased so values stay the same.
     public void setMainCurrency(String code) {
-        if (code.equals(getMainCurrency())) return;
+        String oldMain = getMainCurrency();
+        if (code.equals(oldMain)) return;
 
         double newRate = 0;
         List<Currency> all = getAllCurrencies();
         for (Currency c : all) if (c.code.equals(code)) newRate = c.rateToTry;
         if (newRate <= 0) return;
 
+        Map<String, Double> rebased = new HashMap<>();
+        for (Currency c : all) {
+            rebased.put(c.code, c.code.equals(code) ? 1.0 : c.rateToTry / newRate);
+        }
+
         SQLiteDatabase w = getWritableDatabase();
         w.beginTransaction();
         try {
-            for (Currency c : all) setRate(c.code, c.rateToTry / newRate);
+            for (Map.Entry<String, Double> e : rebased.entrySet())
+                setRate(e.getKey(), e.getValue());
+
             for (String key : new String[] {"daily_limit", "weekly_limit", "monthly_limit"}) {
-                long old = Long.parseLong(getSetting(key, "0"));
-                setSetting(key, String.valueOf(Math.round(old / newRate)));
+                String amt = getSetting(key + "_amt", "");
+                String cur = getSetting(key + "_cur", oldMain);
+                if (amt.isEmpty()) { // legacy/seeded limit: treat as typed in the old main
+                    long old = Long.parseLong(getSetting(key, "0"));
+                    if (old <= 0) continue;
+                    amt = String.valueOf(old / 100.0);
+                    cur = oldMain;
+                }
+                Double r = rebased.get(cur);
+                long minor = Math.round(Double.parseDouble(amt) * (r == null ? 1.0 : r) * 100);
+                setSetting(key, String.valueOf(minor));
+                setSetting(key + "_amt", amt);
+                setSetting(key + "_cur", cur);
             }
             setSetting("main_currency", code);
             w.setTransactionSuccessful();
