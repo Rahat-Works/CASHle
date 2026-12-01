@@ -82,4 +82,5 @@
     <string name="title_limits">Limits</string>
     <string name="limit_hint">No limit</string>
     <string name="limits_saved">Limits saved</string>
+    <string name="choose_currency">Choose currency</string>
 </resources>

@@ -20,6 +20,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import androidx.appcompat.app.AlertDialog;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -202,7 +203,7 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btn_menu).setOnClickListener(v -> drawer.openDrawer(Gravity.END));
         findViewById(R.id.btn_calendar).setOnClickListener(v -> soon());
         findViewById(R.id.pill_total).setOnClickListener(v -> soon());
-        findViewById(R.id.btn_unit).setOnClickListener(v -> nextCurrency());
+        findViewById(R.id.btn_unit).setOnClickListener(v -> chooseCurrency());
     }
 
     @Override
@@ -246,15 +247,27 @@ public class MainActivity extends AppCompatActivity {
         total.setText(money(Math.round(value * 100)) + " " + symbol(displayCode));
     }
 
-    void nextCurrency() {
-        int index = 0;
-        for (int i = 0; i < currencies.size(); i++) {
-            if (currencies.get(i).code.equals(displayCode)) index = i;
+    void chooseCurrency() {
+        String[] names = new String[currencies.size()];
+        int checked = 0;
+        for (int i = 0; i < names.length; i++) {
+            DbHelper.Currency c = currencies.get(i);
+            names[i] = c.symbol + "  " + c.code;
+            if (c.code.equals(displayCode)) checked = i;
         }
-        displayCode = currencies.get((index + 1) % currencies.size()).code;
-        db.setSetting("display_currency", displayCode);
-        showTotal();
-        showBars();
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.choose_currency)
+                .setSingleChoiceItems(
+                        names,
+                        checked,
+                        (d, which) -> {
+                            displayCode = currencies.get(which).code;
+                            db.setSetting("display_currency", displayCode);
+                            showTotal();
+                            showBars();
+                            d.dismiss();
+                        })
+                .show();
     }
 
     void showBars() {

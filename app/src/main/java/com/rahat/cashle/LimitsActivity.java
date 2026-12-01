@@ -18,6 +18,7 @@ import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import androidx.appcompat.app.AlertDialog;
 
 public class LimitsActivity extends AppCompatActivity {
 
@@ -107,7 +108,7 @@ public class LimitsActivity extends AppCompatActivity {
             TextView unit = new TextView(this);
             unit.setTextSize(18);
             unit.setPadding(dp(16), dp(8), 0, dp(8));
-            unit.setOnClickListener(v -> nextCurrency());
+            unit.setOnClickListener(v -> chooseCurrency());
             units[i] = unit;
             row.addView(unit);
 
@@ -161,7 +162,7 @@ public class LimitsActivity extends AppCompatActivity {
             else text = fmt(parse(amtText[i]) * rateOf(amtCur[i]) / rateOf(shownCode));
             shownText[i] = text;
             fields[i].setText(text);
-            units[i].setText(symbolOf(shownCode) + " ⇄");
+            units[i].setText(symbolOf(shownCode) + " ▾");
         }
     }
 
@@ -175,14 +176,26 @@ public class LimitsActivity extends AppCompatActivity {
         }
     }
 
-    void nextCurrency() {
+    void chooseCurrency() {
         commit();
-        int index = 0;
-        for (int i = 0; i < active.size(); i++) {
-            if (active.get(i).code.equals(shownCode)) index = i;
+        String[] names = new String[active.size()];
+        int checked = 0;
+        for (int i = 0; i < names.length; i++) {
+            DbHelper.Currency c = active.get(i);
+            names[i] = c.symbol + "  " + c.code;
+            if (c.code.equals(shownCode)) checked = i;
         }
-        shownCode = active.get((index + 1) % active.size()).code;
-        show();
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.choose_currency)
+                .setSingleChoiceItems(
+                        names,
+                        checked,
+                        (d, which) -> {
+                            shownCode = active.get(which).code;
+                            show();
+                            d.dismiss();
+                        })
+                .show();
     }
 
     void save() {
