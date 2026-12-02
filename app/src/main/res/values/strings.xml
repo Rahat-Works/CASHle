@@ -12,8 +12,8 @@
     <string name="no_app_found">No app found</string>
     <string name="app_name">Cashle</string>
     <string
-            name="logo"
-            translatable="false">€ASHle</string>
+        name="logo"
+        translatable="false">€ASHle</string>
     <string name="open_calendar">Calendar</string>
     <string name="open_menu">Menu</string>
     <string name="daily">Daily</string>
@@ -69,8 +69,10 @@
     <string name="restore">Restore</string>
     <string name="edit_rate">Edit rate</string>
     <string name="archived_tag">removed</string>
-    <string name="archive_bank_msg">%1$s will be hidden. Its history stays, but its balance no longer counts toward your total.</string>
-    <string name="archive_currency_msg">%1$s will be hidden from menus. Its history and balances stay.</string>
+    <string name="archive_bank_msg">%1$s will be hidden. Its history stays.</string>
+    <string name="archive_currency_msg">%1$s will be hidden from menus. Its history stays.</string>
+    <string name="archive_bank_blocked">%1$s still holds %2$s. Move it to another account first.</string>
+    <string name="archive_currency_blocked">You still have a balance in %1$s in one or more accounts. Convert or spend it first.</string>
     <string name="currency_code">Code (e.g. GBP)</string>
     <string name="currency_symbol">Symbol (e.g. £)</string>
     <string name="rate_hint">Rate (1 unit = ? %1$s)</string>
@@ -83,4 +85,36 @@
     <string name="limit_hint">No limit</string>
     <string name="limits_saved">Limits saved</string>
     <string name="choose_currency">Choose currency</string>
+    <string name="menu_debts">Debts</string>
+    <string name="title_debts">Debts</string>
+    <string name="add_debt">Add debt</string>
+    <string name="debts_owed_to_me">Owed to me</string>
+    <string name="debts_i_owe">I owe</string>
+    <string name="debts_settled">Settled</string>
+    <string name="debts_empty">No debts. Enjoy it.</string>
+    <string name="debt_owes_me">%1$s owes me %2$s</string>
+    <string name="debt_i_owe">I owe %1$s %2$s</string>
+    <string name="debt_dir_owes_me">Someone owes me</string>
+    <string name="debt_dir_i_owe">I owe someone</string>
+    <string name="debt_person">Person</string>
+    <string name="debt_amount">Amount</string>
+    <string name="debt_note">Note (optional)</string>
+    <string name="debt_account_q">Did the money come from or go to one of your accounts?</string>
+    <string name="debt_account_no">No, just note it</string>
+    <string name="debt_paid_account_q">Was it paid into or out of one of your accounts?</string>
+    <string name="debt_mark_paid">Mark as paid</string>
+    <string name="debt_write_off">Write off</string>
+    <string name="debt_write_off_msg">Let\'s be honest, you saw this coming. It will be marked as written off.</string>
+    <string name="debt_delete">Delete</string>
+    <string name="debt_delete_msg">Deletes this debt and any payments recorded for it.</string>
+    <string name="debt_tag_paid">paid</string>
+    <string name="debt_tag_written_off">written off</string>
+    <string name="debt_err">Enter a name and an amount</string>
+    <string name="debt_record_payment">Record payment</string>
+    <string name="debt_of">of %1$s</string>
+    <string name="debt_payment_err">Enter an amount up to what is left</string>
+    <string
+        name="title_balances"
+        translatable="false">BALAN€ES</string>
+    <string name="balances_total">TOTAL</string>
 </resources>

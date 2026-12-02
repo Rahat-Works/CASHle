@@ -152,6 +152,17 @@ public class CurrenciesActivity extends AppCompatActivity {
                                 db.setMainCurrency(c.code);
                                 render();
                             } else {
+                                if (db.currencyHasBalance(c.code)) {
+                                    new AlertDialog.Builder(this)
+                                            .setTitle(R.string.archive)
+                                            .setMessage(
+                                                    getString(
+                                                            R.string.archive_currency_blocked,
+                                                            c.code))
+                                            .setPositiveButton(android.R.string.ok, null)
+                                            .show();
+                                    return;
+                                }
                                 new AlertDialog.Builder(this)
                                         .setTitle(R.string.archive)
                                         .setMessage(

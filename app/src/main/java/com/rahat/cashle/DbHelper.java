@@ -16,7 +16,7 @@ import java.util.Map;
 public class DbHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "cashle.db";
-    private static final int DB_VERSION = 3;
+    private static final int DB_VERSION = 5;
 
     // Adds sample accounts and transactions on the very first launch.
     // Set to false for an empty start (then clear the app's storage once).
@@ -27,6 +27,16 @@ public class DbHelper extends SQLiteOpenHelper {
     public static final String EXCHANGE = "EXCHANGE";
     public static final String TRANSFER = "TRANSFER";
     public static final String DEFAULT_MAIN_CURRENCY = "TRY";
+    public static final int DEBT_OPEN = 0;
+    public static final int DEBT_PAID = 1;
+    public static final int DEBT_WRITTEN_OFF = 2;
+
+    private static final String CREATE_DEBTS =
+            "CREATE TABLE debts ("
+                    + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + " person TEXT NOT NULL, owed_to_me INTEGER NOT NULL, amount INTEGER NOT NULL,"
+                    + " currency TEXT NOT NULL, note TEXT, date TEXT NOT NULL,"
+                    + " status INTEGER NOT NULL DEFAULT 0, paid INTEGER NOT NULL DEFAULT 0)";
 
     public static class Account {
         public long id;
@@ -55,6 +65,23 @@ public class DbHelper extends SQLiteOpenHelper {
         public double rate; // EXCHANGE only: units of the cheaper currency per 1 of the pricier one
         public long fee; // EXCHANGE only: minor units, charged in `currency` on top of `amount`
         public String note;
+        public long debtId; // links a transaction to a debt, otherwise 0
+    }
+
+    public static class Debt {
+        public long id;
+        public String person;
+        public boolean owedToMe; // true: they owe me, false: I owe them
+        public long amount; // minor units
+        public String currency;
+        public String note;
+        public String date; // yyyy-MM-dd
+        public int status; // DEBT_OPEN / DEBT_PAID / DEBT_WRITTEN_OFF
+        public long paid; // minor units already paid back
+
+        public long left() {
+            return amount - paid;
+        }
     }
 
     // Every transaction turned into signed changes per (account, currency)
@@ -84,11 +111,12 @@ public class DbHelper extends SQLiteOpenHelper {
                         + " type TEXT NOT NULL, date TEXT NOT NULL, account_id INTEGER NOT NULL,"
                         + " amount INTEGER NOT NULL, currency TEXT NOT NULL,"
                         + " to_account_id INTEGER, to_amount INTEGER, to_currency TEXT, note TEXT,"
-                        + " rate REAL, fee INTEGER)");
+                        + " rate REAL, fee INTEGER, debt_id INTEGER)");
         db.execSQL("CREATE INDEX idx_tx_date ON transactions(date)");
         db.execSQL(
                 "CREATE TABLE settings (setting_key TEXT PRIMARY KEY,"
                         + " setting_value TEXT NOT NULL)");
+        db.execSQL(CREATE_DEBTS);
         seed(db);
     }
 
@@ -101,6 +129,13 @@ public class DbHelper extends SQLiteOpenHelper {
 
         if (oldVersion < 3) {
             db.execSQL("ALTER TABLE currencies ADD COLUMN archived INTEGER NOT NULL DEFAULT 0");
+        }
+
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE transactions ADD COLUMN debt_id INTEGER");
+            db.execSQL(CREATE_DEBTS); // already includes the paid column
+        } else if (oldVersion < 5) {
+            db.execSQL("ALTER TABLE debts ADD COLUMN paid INTEGER NOT NULL DEFAULT 0");
         }
     }
 
@@ -214,6 +249,8 @@ public class DbHelper extends SQLiteOpenHelper {
         else cv.putNull("rate");
         if (t.fee > 0) cv.put("fee", t.fee);
         else cv.putNull("fee");
+        if (t.debtId > 0) cv.put("debt_id", t.debtId);
+        else cv.putNull("debt_id");
         if (t.note != null) cv.put("note", t.note);
         else cv.putNull("note");
         return db.insert("transactions", null, cv);
@@ -233,6 +270,7 @@ public class DbHelper extends SQLiteOpenHelper {
         t.rate = c.getDouble(c.getColumnIndexOrThrow("rate"));
         t.fee = c.getLong(c.getColumnIndexOrThrow("fee"));
         t.note = c.getString(c.getColumnIndexOrThrow("note"));
+        t.debtId = c.getLong(c.getColumnIndexOrThrow("debt_id"));
         return t;
     }
 
@@ -420,11 +458,144 @@ public class DbHelper extends SQLiteOpenHelper {
                 "SELECT SUM((CASE WHEN t.type = 'EXPENSE' THEN t.amount ELSE 0 END"
                         + " + COALESCE(t.fee, 0)) * c.rate_to_try) / 100.0 FROM transactions t"
                         + " JOIN currencies c ON c.code = t.currency"
-                        + " WHERE t.type IN ('EXPENSE','EXCHANGE') AND t.date BETWEEN ? AND ?";
+                        + " WHERE t.type IN ('EXPENSE','EXCHANGE') AND t.debt_id IS NULL AND t.date BETWEEN ? AND ?";
         Cursor c = getReadableDatabase().rawQuery(sql, new String[] {fromDate, toDate});
         double sum = c.moveToFirst() ? c.getDouble(0) : 0;
         c.close();
         return sum;
+    }
+
+    // Nonzero balances of one account, by currency (minor units)
+    public Map<String, Long> getAccountHoldings(long accountId) {
+        Map<String, Long> map = new HashMap<>();
+        String sql =
+                "SELECT d.cur, SUM(d.delta) FROM ("
+                        + DELTAS
+                        + ") d"
+                        + " WHERE d.acc = ? GROUP BY d.cur HAVING SUM(d.delta) != 0";
+        Cursor c = getReadableDatabase().rawQuery(sql, new String[] {String.valueOf(accountId)});
+        while (c.moveToNext()) map.put(c.getString(0), c.getLong(1));
+        c.close();
+        return map;
+    }
+
+    // True if any active account holds a nonzero amount of this currency
+    public boolean currencyHasBalance(String code) {
+        for (Map.Entry<String, Long> e : getBalances().entrySet()) {
+            if (e.getKey().endsWith(":" + code) && e.getValue() != 0) return true;
+        }
+        return false;
+    }
+
+    // ---------- debts ----------
+
+    private static Tx linkedTx(
+            String type, long accountId, Debt d, long amount, String date, long debtId) {
+        Tx t = tx(type, accountId, amount, d.currency, 0, 0, null, d.person);
+        t.date = date;
+        t.debtId = debtId;
+        return t;
+    }
+
+    // accountId > 0: the money really moved, so a linked transaction is recorded too.
+    public long addDebt(Debt d, long accountId) {
+        SQLiteDatabase w = getWritableDatabase();
+        w.beginTransaction();
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put("person", d.person);
+            cv.put("owed_to_me", d.owedToMe ? 1 : 0);
+            cv.put("amount", d.amount);
+            cv.put("currency", d.currency);
+            if (d.note != null) cv.put("note", d.note);
+            else cv.putNull("note");
+            cv.put("date", d.date);
+            cv.put("status", DEBT_OPEN);
+            long id = w.insert("debts", null, cv);
+            if (accountId > 0) {
+                // I lent money: it leaves my account. They lent me money: it enters it.
+                insertTx(
+                        w,
+                        linkedTx(
+                                d.owedToMe ? EXPENSE : INCOME, accountId, d, d.amount, d.date, id));
+            }
+            w.setTransactionSuccessful();
+            return id;
+        } finally {
+            w.endTransaction();
+        }
+    }
+
+    // Records a (partial) payment in minor units. accountId > 0: the money really moved.
+    public void payDebt(Debt d, long amount, long accountId) {
+        if (amount <= 0 || amount > d.left()) return;
+        SQLiteDatabase w = getWritableDatabase();
+        w.beginTransaction();
+        try {
+            long paid = d.paid + amount;
+            ContentValues cv = new ContentValues();
+            cv.put("paid", paid);
+            if (paid >= d.amount) cv.put("status", DEBT_PAID);
+            w.update("debts", cv, "id = ?", new String[] {String.valueOf(d.id)});
+            if (accountId > 0) {
+                // They paid me back: money enters my account. I paid them back: it leaves.
+                insertTx(
+                        w,
+                        linkedTx(
+                                d.owedToMe ? INCOME : EXPENSE,
+                                accountId,
+                                d,
+                                amount,
+                                today(),
+                                d.id));
+            }
+            w.setTransactionSuccessful();
+        } finally {
+            w.endTransaction();
+        }
+    }
+
+    // Whatever is still left is written off. Payments already made stay as they are.
+    public void writeOffDebt(long id) {
+        ContentValues cv = new ContentValues();
+        cv.put("status", DEBT_WRITTEN_OFF);
+        getWritableDatabase().update("debts", cv, "id = ?", new String[] {String.valueOf(id)});
+    }
+
+    // Removes the debt and every payment that was recorded for it
+    public void deleteDebt(long id) {
+        SQLiteDatabase w = getWritableDatabase();
+        w.beginTransaction();
+        try {
+            String[] arg = {String.valueOf(id)};
+            w.delete("transactions", "debt_id = ?", arg);
+            w.delete("debts", "id = ?", arg);
+            w.setTransactionSuccessful();
+        } finally {
+            w.endTransaction();
+        }
+    }
+
+    public List<Debt> getDebts() {
+        List<Debt> list = new ArrayList<>();
+        Cursor c =
+                getReadableDatabase()
+                        .query("debts", null, null, null, null, null, "date DESC, id DESC");
+        while (c.moveToNext()) {
+            Debt d = new Debt();
+            d.id = c.getLong(c.getColumnIndexOrThrow("id"));
+            d.person = c.getString(c.getColumnIndexOrThrow("person"));
+            d.owedToMe = c.getInt(c.getColumnIndexOrThrow("owed_to_me")) == 1;
+            d.amount = c.getLong(c.getColumnIndexOrThrow("amount"));
+            d.currency = c.getString(c.getColumnIndexOrThrow("currency"));
+            d.note = c.getString(c.getColumnIndexOrThrow("note"));
+            d.date = c.getString(c.getColumnIndexOrThrow("date"));
+            d.status = c.getInt(c.getColumnIndexOrThrow("status"));
+            d.paid = c.getLong(c.getColumnIndexOrThrow("paid"));
+            list.add(d);
+        }
+        c.close();
+        return list;
     }
 
     // ---------- settings ----------

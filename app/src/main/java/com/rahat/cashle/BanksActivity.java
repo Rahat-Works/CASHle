@@ -11,6 +11,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
 
 public class BanksActivity extends AppCompatActivity {
 
@@ -82,39 +85,78 @@ public class BanksActivity extends AppCompatActivity {
         add.setText("+  " + getString(R.string.add_bank));
         add.setTextSize(18);
         add.setPadding(dp(32), dp(24), dp(32), dp(18));
-        add.setOnClickListener(v -> askName("", name -> {
-            db.addAccount(name, false);
-            render();
-        }));
+        add.setOnClickListener(
+                v ->
+                        askName(
+                                "",
+                                name -> {
+                                    db.addAccount(name, false);
+                                    render();
+                                }));
         list.addView(add);
+    }
+
+    String holdings(Map<String, Long> held) {
+        Map<String, String> symbols = new HashMap<>();
+        for (DbHelper.Currency c : db.getAllCurrencies()) symbols.put(c.code, c.symbol);
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, Long> e : held.entrySet()) {
+            if (sb.length() > 0) sb.append(", ");
+            String symbol = symbols.get(e.getKey());
+            sb.append(BigDecimal.valueOf(e.getValue(), 2).stripTrailingZeros().toPlainString())
+                    .append(' ')
+                    .append(symbol == null ? e.getKey() : symbol);
+        }
+        return sb.toString();
     }
 
     void showOptions(DbHelper.Account a) {
         String[] items = {
-                getString(R.string.rename),
-                getString(a.archived ? R.string.restore : R.string.archive)
+            getString(R.string.rename), getString(a.archived ? R.string.restore : R.string.archive)
         };
-        new AlertDialog.Builder(this).setTitle(a.name).setItems(items, (d, which) -> {
-            if (which == 0) {
-                askName(a.name, name -> {
-                    db.renameAccount(a.id, name);
-                    render();
-                });
-            } else if (a.archived) {
-                db.setAccountArchived(a.id, false);
-                render();
-            } else {
-                new AlertDialog.Builder(this)
-                        .setTitle(R.string.archive)
-                        .setMessage(getString(R.string.archive_bank_msg, a.name))
-                        .setPositiveButton(R.string.archive, (d2, w) -> {
-                            db.setAccountArchived(a.id, true);
-                            render();
+        new AlertDialog.Builder(this)
+                .setTitle(a.name)
+                .setItems(
+                        items,
+                        (d, which) -> {
+                            if (which == 0) {
+                                askName(
+                                        a.name,
+                                        name -> {
+                                            db.renameAccount(a.id, name);
+                                            render();
+                                        });
+                            } else if (a.archived) {
+                                db.setAccountArchived(a.id, false);
+                                render();
+                            } else {
+                                Map<String, Long> held = db.getAccountHoldings(a.id);
+                                if (!held.isEmpty()) {
+                                    new AlertDialog.Builder(this)
+                                            .setTitle(R.string.archive)
+                                            .setMessage(
+                                                    getString(
+                                                            R.string.archive_bank_blocked,
+                                                            a.name,
+                                                            holdings(held)))
+                                            .setPositiveButton(android.R.string.ok, null)
+                                            .show();
+                                    return;
+                                }
+                                new AlertDialog.Builder(this)
+                                        .setTitle(R.string.archive)
+                                        .setMessage(getString(R.string.archive_bank_msg, a.name))
+                                        .setPositiveButton(
+                                                R.string.archive,
+                                                (d2, w) -> {
+                                                    db.setAccountArchived(a.id, true);
+                                                    render();
+                                                })
+                                        .setNegativeButton(android.R.string.cancel, null)
+                                        .show();
+                            }
                         })
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show();
-            }
-        }).show();
+                .show();
     }
 
     boolean exists(String name) {
@@ -128,27 +170,32 @@ public class BanksActivity extends AppCompatActivity {
     void askName(String initial, NameHandler handler) {
         EditText input = new EditText(this);
         input.setHint(R.string.bank_name);
-        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        input.setInputType(
+                android.text.InputType.TYPE_CLASS_TEXT
+                        | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         input.setText(initial);
 
         LinearLayout box = new LinearLayout(this);
         box.setPadding(dp(24), dp(8), dp(24), 0);
-        box.addView(input, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(
+                input,
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         new AlertDialog.Builder(this)
                 .setView(box)
-                .setPositiveButton(R.string.save, (d, w) -> {
-                    String name = input.getText().toString().trim();
-                    if (name.isEmpty()) {
-                        toast(R.string.err_name);
-                    } else if (!name.equalsIgnoreCase(initial) && exists(name)) {
-                        toast(R.string.err_exists);
-                    } else {
-                        handler.on(name);
-                    }
-                })
+                .setPositiveButton(
+                        R.string.save,
+                        (d, w) -> {
+                            String name = input.getText().toString().trim();
+                            if (name.isEmpty()) {
+                                toast(R.string.err_name);
+                            } else if (!name.equalsIgnoreCase(initial) && exists(name)) {
+                                toast(R.string.err_exists);
+                            } else {
+                                handler.on(name);
+                            }
+                        })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }

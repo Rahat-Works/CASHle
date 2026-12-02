@@ -155,7 +155,7 @@ public class MainActivity extends AppCompatActivity {
         bars = findViewById(R.id.bars);
         recent = findViewById(R.id.recent);
 
-        // Menu panel takes 80% of the screen width
+        // Menu panel takes 60% of the screen width
         View panel = findViewById(R.id.menu_panel);
         ViewGroup.LayoutParams lp = panel.getLayoutParams();
         lp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.6f);
@@ -180,7 +180,14 @@ public class MainActivity extends AppCompatActivity {
                 menuList,
                 R.string.menu_currencies,
                 v -> startActivity(new Intent(this, CurrenciesActivity.class)));
-        addItem(menuList, R.string.menu_limits, v -> startActivity(new Intent(this, LimitsActivity.class)));
+        addItem(
+                menuList,
+                R.string.menu_limits,
+                v -> startActivity(new Intent(this, LimitsActivity.class)));
+        addItem(
+                menuList,
+                R.string.menu_debts,
+                v -> startActivity(new Intent(this, DebtsActivity.class)));
 
         addDivider(menuList);
         addHeader(menuList, R.string.menu_data);
@@ -202,7 +209,8 @@ public class MainActivity extends AppCompatActivity {
         // Buttons
         findViewById(R.id.btn_menu).setOnClickListener(v -> drawer.openDrawer(Gravity.END));
         findViewById(R.id.btn_calendar).setOnClickListener(v -> soon());
-        findViewById(R.id.pill_total).setOnClickListener(v -> soon());
+        findViewById(R.id.pill_total)
+                .setOnClickListener(v -> startActivity(new Intent(this, BalancesActivity.class)));
         findViewById(R.id.btn_unit).setOnClickListener(v -> chooseCurrency());
     }
 
