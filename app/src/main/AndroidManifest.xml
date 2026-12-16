@@ -3,7 +3,8 @@
 <manifest
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    ​    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:allowBackup="true"
         android:icon="@drawable/app_logo"
@@ -41,8 +42,21 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-                android:name=".BalancesActivity"
+            android:name=".BalancesActivity"
+            android:exported="false" />
+        <activity
+            android:name=".CalendarActivity"
+            android:exported="false" />
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".HistoryActivity"
+            android:exported="false" />
+        <activity
+                android:name=".NumberFormatActivity"
                 android:exported="false" />
-
+        />
     </application>
+
 </manifest>

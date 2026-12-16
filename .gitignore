@@ -10,3 +10,8 @@
 .cxx/
 release.keystore
 release.properties
+*.jks
+*.keystore
+*.jks
+*.keystore
+keystore.properties

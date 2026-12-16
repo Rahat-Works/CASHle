@@ -31,6 +31,7 @@ public class DebtsActivity extends AppCompatActivity {
     static final int RED = 0xFFE53935;
 
     DbHelper db;
+    Fmt fmt;
     LinearLayout list;
     Map<String, DbHelper.Currency> currencies = new HashMap<>();
 
@@ -39,7 +40,7 @@ public class DebtsActivity extends AppCompatActivity {
     }
 
     void toast(int res) {
-        Toast.makeText(this, res, Toast.LENGTH_SHORT).show();
+        Pop.show(this, res);
     }
 
     @Override
@@ -84,7 +85,7 @@ public class DebtsActivity extends AppCompatActivity {
     String money(long minor, String code) {
         DbHelper.Currency c = currencies.get(code);
         String symbol = c == null ? code : c.symbol;
-        return BigDecimal.valueOf(minor, 2).stripTrailingZeros().toPlainString() + " " + symbol;
+        return fmt.amount(minor,Fmt.Surface.TRANSACTIONS) + " " + symbol;
     }
 
     String currencyLabel(String code) {
@@ -121,6 +122,7 @@ public class DebtsActivity extends AppCompatActivity {
     // ---------- list ----------
 
     void render() {
+        fmt = new Fmt(this, db);
         currencies.clear();
         for (DbHelper.Currency c : db.getAllCurrencies()) currencies.put(c.code, c);
         list.removeAllViews();
@@ -280,18 +282,17 @@ public class DebtsActivity extends AppCompatActivity {
                         v -> {
                             long minor = Math.round(parse(amount.getText().toString()) * 100);
                             if (minor <= 0 || minor > d.left()) {
-                                toast(R.string.debt_payment_err);
+                                amount.setError(getString(R.string.debt_payment_err));
+                                amount.requestFocus();
                                 return;
                             }
+
                             int pos = account.getSelectedItemPosition();
                             db.payDebt(d, minor, pos == 0 ? 0 : accounts.get(pos - 1).id);
                             dialog.dismiss();
                             render();
                         });
     }
-
-    
-    
 
     // ---------- add form ----------
 
@@ -392,10 +393,22 @@ public class DebtsActivity extends AppCompatActivity {
                         v -> {
                             String name = person.getText().toString().trim();
                             double value = parse(amount.getText().toString());
-                            if (name.isEmpty() || value <= 0) {
-                                toast(R.string.debt_err);
+                            if (name.isEmpty()) {
+                                person.setError(getString(R.string.debt_err));
+                                person.requestFocus();
                                 return;
                             }
+                            if (value <= 0) {
+                                amount.setError(getString(R.string.debt_err));
+                                amount.requestFocus();
+                                return;
+                            }
+                            if (value > 10_000_000_000_000.0) {
+                                amount.setError(getString(R.string.err_too_big));
+                                amount.requestFocus();
+                                return;
+                            }
+
                             DbHelper.Debt d = new DbHelper.Debt();
                             d.person = name;
                             d.owedToMe = direction.getSelectedItemPosition() == 0;

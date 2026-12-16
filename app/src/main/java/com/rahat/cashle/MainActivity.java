@@ -7,28 +7,25 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.drawerlayout.widget.DrawerLayout;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.net.Uri;
-import android.os.Build;
 import androidx.appcompat.app.AlertDialog;
+import android.text.TextUtils;
+import android.graphics.Paint;
+import android.util.TypedValue;
 
 public class MainActivity extends AppCompatActivity {
 
     DbHelper db;
-    DrawerLayout drawer;
     TextView total;
     LinearLayout bars;
     LinearLayout recent;
+    Fmt fmt;
 
     List<DbHelper.Currency> currencies;
     Map<String, DbHelper.Currency> currencyMap = new HashMap<>();
@@ -43,93 +40,17 @@ public class MainActivity extends AppCompatActivity {
     double rateOf(String code) {
         if (code.equals(mainCode)) return 1.0;
         DbHelper.Currency c = currencyMap.get(code);
-        return (c == null || c.rateToTry <= 0) ? 1.0 : c.rateToTry;
+        return (c == null || c.rate <= 0) ? 1.0 : c.rate;
     }
-
+    
+    //I've grown way too attached to this method, I won't delete it.''
     void soon() {
-        Toast.makeText(this, R.string.coming_soon, Toast.LENGTH_SHORT).show();
-    }
-
-    static final String BUG_EMAIL = "rahatworks.dev@gmail.com";
-
-    void addDivider(LinearLayout parent) {
-        View line = new View(this);
-        line.setBackgroundColor(0x66808080);
-        parent.addView(
-                line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
-    }
-
-    void addHeader(LinearLayout parent, int text) {
-        TextView t = new TextView(this);
-        t.setText(text);
-        t.setTextSize(13);
-        t.setAlpha(0.6f);
-        t.setPadding(dp(32), dp(20), dp(32), dp(4));
-        parent.addView(t);
-    }
-
-    void addItem(LinearLayout parent, int text, View.OnClickListener click) {
-        TextView t = new TextView(this);
-        t.setText(text);
-        t.setTextSize(18);
-        t.setPadding(dp(32), dp(18), dp(32), dp(18));
-        t.setOnClickListener(click);
-        parent.addView(t);
-    }
-
-    String playUrl() {
-        return "https://play.google.com/store/apps/details?id=" + getPackageName();
-    }
-
-    void shareApp() {
-        Intent i = new Intent(Intent.ACTION_SEND);
-        i.setType("text/plain");
-        i.putExtra(Intent.EXTRA_TEXT, getString(R.string.share_text, playUrl()));
-        startActivity(Intent.createChooser(i, getString(R.string.share_title)));
-    }
-
-    void rateApp() {
-        try {
-            startActivity(
-                    new Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("market://details?id=" + getPackageName())));
-        } catch (ActivityNotFoundException e) {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(playUrl())));
-            } catch (ActivityNotFoundException e2) {
-                Toast.makeText(this, R.string.no_app_found, Toast.LENGTH_SHORT).show();
-            }
-        }
-    }
-
-    void reportBug() {
-        String version = "?";
-        try {
-            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-        } catch (PackageManager.NameNotFoundException ignored) {
-        }
-        String device = Build.MANUFACTURER + " " + Build.MODEL;
-
-        Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"));
-        i.putExtra(Intent.EXTRA_EMAIL, new String[] {BUG_EMAIL});
-        i.putExtra(Intent.EXTRA_SUBJECT, getString(R.string.bug_subject));
-        i.putExtra(
-                Intent.EXTRA_TEXT,
-                getString(R.string.bug_body, version, Build.VERSION.RELEASE, device));
-        try {
-            startActivity(i);
-        } catch (ActivityNotFoundException e) {
-            Toast.makeText(this, R.string.no_app_found, Toast.LENGTH_SHORT).show();
-        }
+        Pop.show(this,R.string.coming_soon);
     }
 
     // 25000 -> "250", 25050 -> "250.50"
     String money(long minor) {
-        if (minor % 100 == 0) {
-            return String.format(Locale.getDefault(), "%,d", minor / 100);
-        }
-        return String.format(Locale.getDefault(), "%,.2f", minor / 100.0);
+        return fmt.amount(minor, Fmt.Surface.TRANSACTIONS);
     }
 
     String symbol(String code) {
@@ -150,68 +71,43 @@ public class MainActivity extends AppCompatActivity {
         if (getSupportActionBar() != null) getSupportActionBar().hide();
 
         db = new DbHelper(this);
-        drawer = findViewById(R.id.drawer);
         total = findViewById(R.id.total);
         bars = findViewById(R.id.bars);
         recent = findViewById(R.id.recent);
 
-        // Menu panel takes 60% of the screen width
-        View panel = findViewById(R.id.menu_panel);
-        ViewGroup.LayoutParams lp = panel.getLayoutParams();
-        lp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.6f);
-        panel.setLayoutParams(lp);
+        // Top bar
+        findViewById(R.id.btn_settings)
+                .setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        findViewById(R.id.btn_calendar)
+                .setOnClickListener(v -> startActivity(new Intent(this, CalendarActivity.class)));
 
-        // Menu
-        LinearLayout menuList = findViewById(R.id.menu_list);
-
-        addHeader(menuList, R.string.menu_manage);
-
-        addItem(
-                menuList,
-                R.string.menu_add_transaction,
-                v -> {
-                    startActivity(new Intent(this, AddTransactionActivity.class));
-                });
-        addItem(
-                menuList,
-                R.string.menu_banks,
-                v -> startActivity(new Intent(this, BanksActivity.class)));
-        addItem(
-                menuList,
-                R.string.menu_currencies,
-                v -> startActivity(new Intent(this, CurrenciesActivity.class)));
-        addItem(
-                menuList,
-                R.string.menu_limits,
-                v -> startActivity(new Intent(this, LimitsActivity.class)));
-        addItem(
-                menuList,
-                R.string.menu_debts,
-                v -> startActivity(new Intent(this, DebtsActivity.class)));
-
-        addDivider(menuList);
-        addHeader(menuList, R.string.menu_data);
-        addItem(menuList, R.string.menu_backup, v -> soon());
-
-        addDivider(menuList);
-        addHeader(menuList, R.string.menu_settings);
-        addItem(menuList, R.string.menu_language, v -> soon());
-        addItem(menuList, R.string.menu_theme, v -> soon());
-        addItem(menuList, R.string.menu_about, v -> soon());
-
-        addDivider(menuList);
-        addHeader(menuList, R.string.menu_community);
-        addItem(menuList, R.string.menu_share, v -> shareApp());
-        addItem(menuList, R.string.menu_rate, v -> rateApp());
-        addItem(menuList, R.string.menu_bug, v -> reportBug());
-        addItem(menuList, R.string.menu_coffee, v -> soon());
-
-        // Buttons
-        findViewById(R.id.btn_menu).setOnClickListener(v -> drawer.openDrawer(Gravity.END));
-        findViewById(R.id.btn_calendar).setOnClickListener(v -> soon());
+        // Total pill and cards
         findViewById(R.id.pill_total)
                 .setOnClickListener(v -> startActivity(new Intent(this, BalancesActivity.class)));
+        findViewById(R.id.pill_total)
+                .setOnLongClickListener(
+                        v -> {
+                            double value = db.getGrandTotal(displayCode);
+                            new AlertDialog.Builder(this)
+                                    .setTitle(R.string.numfmt_exact)
+                                    .setMessage(fmt.full(value) + " " + symbol(displayCode))
+                                    .setPositiveButton(android.R.string.ok, null)
+                                    .show();
+                            return true;
+                        });
         findViewById(R.id.btn_unit).setOnClickListener(v -> chooseCurrency());
+        findViewById(R.id.recent_card)
+                .setOnClickListener(v -> startActivity(new Intent(this, HistoryActivity.class)));
+        findViewById(R.id.btn_refresh_rates).setOnClickListener(v -> fetchRates());
+
+        // Bottom row
+        findViewById(R.id.btn_add)
+                .setOnClickListener(
+                        v -> startActivity(new Intent(this, AddTransactionActivity.class)));
+        findViewById(R.id.btn_debts)
+                .setOnClickListener(v -> startActivity(new Intent(this, DebtsActivity.class)));
+        findViewById(R.id.btn_limits)
+                .setOnClickListener(v -> startActivity(new Intent(this, LimitsActivity.class)));
     }
 
     @Override
@@ -220,22 +116,17 @@ public class MainActivity extends AppCompatActivity {
         refresh();
     }
 
-    @Override
-    protected void onStop() {
-        super.onStop();
-        if (drawer != null && drawer.isDrawerOpen(Gravity.END)) {
-            drawer.closeDrawer(Gravity.END, false);
-        }
-    }
-
     void refresh() {
+         
         loadLookups();
         showTotal();
         showBars();
         showRecent();
+        showRates();
     }
 
     void loadLookups() {
+        fmt = new Fmt(this, db);
         currencies = db.getCurrencies();
         currencyMap.clear();
         for (DbHelper.Currency c : db.getAllCurrencies()) currencyMap.put(c.code, c);
@@ -252,7 +143,22 @@ public class MainActivity extends AppCompatActivity {
 
     void showTotal() {
         double value = db.getGrandTotal(displayCode);
-        total.setText(money(Math.round(value * 100)) + " " + symbol(displayCode));
+        fitTotal(total, fmt.amount(value, Fmt.Surface.NET_WORTH) + " " + symbol(displayCode));
+    }
+
+    // Shrinks the font until the text fits beside the ⇄ button
+    void fitTotal(TextView tv, String text) {
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        float avail = dm.widthPixels - 180 * dm.density; // padding, pill inset, button
+        Paint p = new Paint(tv.getPaint());
+        float sp = 44;
+        while (sp > 16) {
+            p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, dm));
+            if (p.measureText(text) <= avail) break;
+            sp -= 1;
+        }
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        tv.setText(text);
     }
 
     void chooseCurrency() {
@@ -273,6 +179,7 @@ public class MainActivity extends AppCompatActivity {
                             db.setSetting("display_currency", displayCode);
                             showTotal();
                             showBars();
+                            showRates();
                             d.dismiss();
                         })
                 .show();
@@ -303,11 +210,20 @@ public class MainActivity extends AppCompatActivity {
         String cur = db.getSetting(limitKey + "_cur", mainCode);
         double rate = rateOf(displayCode);
 
+        double typed = 0;
+        try {
+            if (!amt.isEmpty()) typed = Double.parseDouble(amt);
+        } catch (NumberFormatException ignored) {
+        }
+
         double limitShown;
-        if (limitMain <= 0) limitShown = 0;
-        else if (amt.isEmpty()) limitShown = limitMain / 100.0 / rate; // legacy value
-        else if (cur.equals(displayCode)) limitShown = Double.parseDouble(amt);
-        else limitShown = Double.parseDouble(amt) * rateOf(cur) / rate;
+        if (typed > 0) {
+            limitShown = cur.equals(displayCode) ? typed : typed * rateOf(cur) / rate;
+        } else if (amt.isEmpty() && limitMain > 0) {
+            limitShown = limitMain / 100.0 / rate; // legacy value saved before exact amounts
+        } else {
+            limitShown = 0;
+        }
 
         double spentShown = spentMain / rate;
         int percent = limitShown > 0 ? (int) Math.min(100, spentShown * 100 / limitShown) : 0;
@@ -318,12 +234,12 @@ public class MainActivity extends AppCompatActivity {
         String sym = symbol(displayCode);
         String valueText =
                 limitShown > 0
-                        ? money(Math.round(spentShown * 100))
+                        ? fmt.amount(spentShown, Fmt.Surface.BARS)
                                 + " / "
-                                + money(Math.round(limitShown * 100))
+                                + fmt.amount(limitShown, Fmt.Surface.BARS)
                                 + " "
                                 + sym
-                        : money(Math.round(spentShown * 100)) + " " + sym;
+                        : fmt.amount(spentShown, Fmt.Surface.BARS) + " " + sym;
         ((TextView) row.findViewById(R.id.limit_value)).setText(valueText);
         bars.addView(row);
     }
@@ -341,12 +257,157 @@ public class MainActivity extends AppCompatActivity {
         }
 
         for (DbHelper.Tx t : list) {
-            TextView row = new TextView(this);
-            row.setText(describe(t));
-            row.setTextSize(18);
-            row.setTextColor(colorOf(t.type));
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(0, dp(8), 0, dp(8));
+
+            TextView left = new TextView(this);
+            left.setText(describe(t));
+            left.setTextSize(16);
+            left.setTextColor(colorOf(t.type));
+            left.setSingleLine(true);
+            left.setEllipsize(TextUtils.TruncateAt.END);
+            row.addView(
+                    left,
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView date = new TextView(this);
+            date.setText(shortDate(t.date));
+            date.setTextSize(13);
+            date.setAlpha(0.6f);
+            date.setPadding(dp(12), 0, 0, 0);
+            row.addView(date);
+
             recent.addView(row);
+        }
+    }
+
+    String nowTimestamp() {
+        return new java.text.SimpleDateFormat("dd/MM/yy hh:mm a", Locale.US)
+                .format(new java.util.Date());
+    }
+
+    void showRates() {
+        TextView anchor = findViewById(R.id.rates_anchor);
+        TextView lastUpdate = findViewById(R.id.rates_last_update);
+        LinearLayout list = findViewById(R.id.rates_list);
+        list.removeAllViews();
+
+        DbHelper.Currency active = currencyMap.get(displayCode);
+        if (active == null || currencies.isEmpty()) {
+            anchor.setText("");
+            lastUpdate.setText(
+                    getString(R.string.rates_last_update, getString(R.string.rates_never)));
+            return;
+        }
+
+        String savedTime = db.getSetting("rates_last_update", "");
+        if (savedTime.isEmpty()) savedTime = getString(R.string.rates_never);
+
+        anchor.setText(active.code + " " + active.symbol);
+        lastUpdate.setText(getString(R.string.rates_last_update, savedTime));
+
+        double anchorRate = rateOf(displayCode);
+        for (DbHelper.Currency c : currencies) {
+            if (c.code.equals(displayCode)) continue;
+
+            double relativeRate = rateOf(c.code) / anchorRate;
+
+            TextView row = new TextView(this);
+            row.setTextSize(18);
+            row.setPadding(0, dp(4), 0, dp(4));
+            row.setText(c.code + " " + c.symbol + " " + formatRate(relativeRate));
+            list.addView(row);
+        }
+    }
+
+    void fetchRates() {
+        TextView btnRefresh = findViewById(R.id.btn_refresh_rates);
+        btnRefresh.setEnabled(false);
+        btnRefresh.setAlpha(0.4f);
+
+        new Thread(
+                        () -> {
+                            try {
+                                String base = mainCode;
+                                java.net.URL url =
+                                        new java.net.URL(
+                                                "https://api.exchangerate.fun/latest?base=" + base);
+                                java.net.HttpURLConnection conn =
+                                        (java.net.HttpURLConnection) url.openConnection();
+                                conn.setConnectTimeout(8000);
+                                conn.setReadTimeout(8000);
+
+                                java.io.BufferedReader reader =
+                                        new java.io.BufferedReader(
+                                                new java.io.InputStreamReader(
+                                                        conn.getInputStream()));
+                                StringBuilder sb = new StringBuilder();
+                                String line;
+                                while ((line = reader.readLine()) != null) sb.append(line);
+                                reader.close();
+
+                                org.json.JSONObject json = new org.json.JSONObject(sb.toString());
+                                org.json.JSONObject rates = json.getJSONObject("rates");
+
+                                long unixSec =
+                                        json.optLong(
+                                                "time_last_update_unix",
+                                                json.optLong(
+                                                        "timestamp",
+                                                        System.currentTimeMillis() / 1000L));
+                                String formattedTime = formatUnixTimestamp(unixSec);
+
+                                // API gives 1 mainCode = X foreign currency; Cashle stores 1
+                                // foreign = 1/X mainCode
+                                for (DbHelper.Currency c : db.getAllCurrencies()) {
+                                    if (c.code.equals(base)) {
+                                        db.updateCurrencyRate(c.code, 1.0);
+                                    } else if (rates.has(c.code)) {
+                                        double apiRate = rates.getDouble(c.code);
+                                        if (apiRate > 0) {
+                                            db.updateCurrencyRate(c.code, 1.0 / apiRate);
+                                        }
+                                    }
+                                }
+
+                                db.setSetting("rates_last_update", formattedTime);
+                                db.setSetting("rates_last_unix", String.valueOf(unixSec));
+
+                                runOnUiThread(
+                                        () -> {
+                                            btnRefresh.setEnabled(true);
+                                            btnRefresh.setAlpha(1.0f);
+                                            refresh();
+                                        });
+                            } catch (Exception e) {
+                                runOnUiThread(
+                                        () -> {
+                                            btnRefresh.setEnabled(true);
+                                            btnRefresh.setAlpha(1.0f);
+                                            Pop.show(this,R.string.rates_update_failed);
+                                        });
+                            }
+                        })
+                .start();
+    }
+
+    String formatUnixTimestamp(long unixSeconds) {
+        java.util.Date date = new java.util.Date(unixSeconds * 1000L);
+        return new java.text.SimpleDateFormat("dd/MM/yy hh:mm a", Locale.US).format(date);
+    }
+
+    String formatRate(double val) {
+        return fmt.rateText(val);
+    }
+
+    String shortDate(String iso) {
+        if (iso.equals(DbHelper.today())) return getString(R.string.recent_today);
+        try {
+            java.util.Date d = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso);
+            return new java.text.SimpleDateFormat("d MMM", Locale.ENGLISH).format(d);
+        } catch (java.text.ParseException e) {
+            return iso;
         }
     }
 
@@ -386,4 +447,5 @@ public class MainActivity extends AppCompatActivity {
                 return 0xFF757575;
         }
     }
+
 }

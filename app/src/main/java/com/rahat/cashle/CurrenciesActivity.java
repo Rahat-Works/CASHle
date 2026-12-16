@@ -9,7 +9,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import java.math.BigDecimal;
@@ -27,9 +26,6 @@ public class CurrenciesActivity extends AppCompatActivity {
         return (int) (v * getResources().getDisplayMetrics().density);
     }
 
-    void toast(int res) {
-        Toast.makeText(this, res, Toast.LENGTH_SHORT).show();
-    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -111,7 +107,7 @@ public class CurrenciesActivity extends AppCompatActivity {
             TextView row = new TextView(this);
             boolean isMain = c.code.equals(mainCode);
             String text = c.symbol + "  " + c.code;
-            if (!isMain) text += "    1 = " + fmt(c.rateToTry) + " " + mainCode;
+            if (!isMain) text += "    1 = " + fmt(c.rate) + " " + mainCode;
             if (isMain) text += "  (" + getString(R.string.main_tag) + ")";
             if (c.archived) text += "  (" + getString(R.string.archived_tag) + ")";
             row.setText(text);
@@ -185,26 +181,34 @@ public class CurrenciesActivity extends AppCompatActivity {
                 field(
                         getString(R.string.rate_hint, mainCode),
                         InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        final String original = fmt(c.rateToTry);
+        final String original = fmt(c.rate);
         rate.setText(original);
-        new AlertDialog.Builder(this)
-                .setTitle(c.code)
-                .setView(box(rate))
-                .setPositiveButton(
-                        R.string.save,
-                        (d, w) -> {
+        AlertDialog dialog =
+                new AlertDialog.Builder(this)
+                        .setTitle(c.code)
+                        .setView(box(rate))
+                        .setPositiveButton(R.string.save, null)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(
+                        v -> {
                             String text = rate.getText().toString().trim();
-                            if (text.equals(original)) return; // untouched: keep exact rate
+                            if (text.equals(original)) {
+                                dialog.dismiss();
+                                return;
+                            }
                             double r = parseRate(text);
                             if (r <= 0) {
-                                toast(R.string.err_currency);
+                                rate.setError(getString(R.string.err_currency));
+                                rate.requestFocus();
                                 return;
                             }
                             db.setRate(c.code, r);
+                            dialog.dismiss();
                             render();
-                        })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                        });
     }
 
     void showAdd() {
@@ -218,29 +222,45 @@ public class CurrenciesActivity extends AppCompatActivity {
                         getString(R.string.rate_hint, mainCode),
                         InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
 
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.add_currency)
-                .setView(box(code, symbol, rate))
-                .setPositiveButton(
-                        R.string.save,
-                        (d, w) -> {
+        AlertDialog dialog =
+                new AlertDialog.Builder(this)
+                        .setTitle(R.string.add_currency)
+                        .setView(box(code, symbol, rate))
+                        .setPositiveButton(R.string.save, null)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(
+                        v -> {
                             String c = code.getText().toString().trim().toUpperCase(Locale.ROOT);
                             String s = symbol.getText().toString().trim();
                             double r = parseRate(rate.getText().toString());
-                            if (c.length() < 2 || s.isEmpty() || r <= 0) {
-                                toast(R.string.err_currency);
+                            if (c.length() < 2) {
+                                code.setError(getString(R.string.err_currency));
+                                code.requestFocus();
+                                return;
+                            }
+                            if (s.isEmpty()) {
+                                symbol.setError(getString(R.string.err_currency));
+                                symbol.requestFocus();
+                                return;
+                            }
+                            if (r <= 0) {
+                                rate.setError(getString(R.string.err_currency));
+                                rate.requestFocus();
                                 return;
                             }
                             for (DbHelper.Currency existing : db.getAllCurrencies()) {
                                 if (existing.code.equals(c)) {
-                                    toast(R.string.err_exists);
+                                    code.setError(getString(R.string.err_exists));
+                                    code.requestFocus();
                                     return;
                                 }
                             }
                             db.addCurrency(c, s, r);
+                            dialog.dismiss();
                             render();
-                        })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                        });
     }
 }

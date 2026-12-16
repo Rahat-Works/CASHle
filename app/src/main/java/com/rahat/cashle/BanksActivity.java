@@ -182,21 +182,28 @@ public class BanksActivity extends AppCompatActivity {
                 new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        new AlertDialog.Builder(this)
-                .setView(box)
-                .setPositiveButton(
-                        R.string.save,
-                        (d, w) -> {
+        AlertDialog dialog =
+                new AlertDialog.Builder(this)
+                        .setView(box)
+                        .setPositiveButton(R.string.save, null)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .create();
+        dialog.show();
+
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(
+                        v -> {
                             String name = input.getText().toString().trim();
                             if (name.isEmpty()) {
-                                toast(R.string.err_name);
+                                input.setError(getString(R.string.err_name));
+                                input.requestFocus();
                             } else if (!name.equalsIgnoreCase(initial) && exists(name)) {
-                                toast(R.string.err_exists);
+                                input.setError(getString(R.string.err_exists));
+                                input.requestFocus();
                             } else {
+                                dialog.dismiss();
                                 handler.on(name);
                             }
-                        })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                        });
     }
 }

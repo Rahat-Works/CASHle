@@ -136,14 +136,11 @@ public class LimitsActivity extends AppCompatActivity {
     double rateOf(String code) {
         if (code.equals(mainCode)) return 1.0;
         DbHelper.Currency c = all.get(code);
-        return c == null ? 1.0 : c.rateToTry;
+        return c == null ? 1.0 : c.rate;
     }
 
     String fmt(double v) {
-        return BigDecimal.valueOf(v)
-                .setScale(2, RoundingMode.HALF_UP)
-                .stripTrailingZeros()
-                .toPlainString();
+        return Fmt.plain(v);
     }
 
     double parse(String s) {
@@ -171,7 +168,7 @@ public class LimitsActivity extends AppCompatActivity {
             String current = fields[i].getText().toString().trim();
             if (current.equals(shownText[i])) continue; // untouched: keep original
             double v = parse(current);
-            amtText[i] = v <= 0 ? "" : fmt(v);
+            amtText[i] = v <= 0 ? "" : Fmt.typed(v);
             amtCur[i] = shownCode;
         }
     }

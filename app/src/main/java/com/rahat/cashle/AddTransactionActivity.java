@@ -21,6 +21,8 @@ import java.util.Arrays;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
 
 public class AddTransactionActivity extends AppCompatActivity {
 
@@ -36,6 +38,10 @@ public class AddTransactionActivity extends AppCompatActivity {
     List<DbHelper.Currency> currencies;
     Calendar date = Calendar.getInstance();
     boolean updating = false;
+    static final String EXTRA_EDIT_ID = "edit_id";
+    DbHelper.Tx editing; // null when adding a new transaction
+    long pendingToId = 0;
+    int editAccountPos = -1;
 
     Spinner typeSpinner, accountSpinner, toSpinner, currencySpinner, getCurrencySpinner;
     TextView labelAccount, labelAmount, labelRate, labelFee;
@@ -50,8 +56,15 @@ public class AddTransactionActivity extends AppCompatActivity {
         if (getSupportActionBar() != null) getSupportActionBar().hide();
 
         db = new DbHelper(this);
-        accounts = db.getAccounts(false);
-        currencies = db.getCurrencies();
+        long editId = getIntent().getLongExtra(EXTRA_EDIT_ID, 0);
+        if (editId > 0) editing = db.getTransaction(editId);
+        if (editing == null) {
+            accounts = db.getAccounts(false);
+            currencies = db.getCurrencies();
+        } else {
+            accounts = accountsForEdit(editing);
+            currencies = currenciesForEdit(editing);
+        }
 
         typeSpinner = findViewById(R.id.type_spinner);
         accountSpinner = findViewById(R.id.account_spinner);
@@ -99,7 +112,7 @@ public class AddTransactionActivity extends AppCompatActivity {
 
         dateButton.setOnClickListener(v -> pickDate());
         findViewById(R.id.save).setOnClickListener(v -> save());
-
+        if (editing != null) prefill();
         showDate();
         onTypeChanged();
     }
@@ -107,7 +120,7 @@ public class AddTransactionActivity extends AppCompatActivity {
     // ---------- small helpers ----------
 
     void toast(int res) {
-        Toast.makeText(this, res, Toast.LENGTH_SHORT).show();
+        Pop.show(this,res);
     }
 
     void setItems(Spinner s, List<String> items) {
@@ -174,6 +187,14 @@ public class AddTransactionActivity extends AppCompatActivity {
         return v.setScale(2, RoundingMode.HALF_UP).movePointRight(2).longValue();
     }
 
+    // Largest amount accepted per field: 10 trillion. Keeps cents safely inside a long
+    // and totals exact when they pass through double.
+    static final BigDecimal MAX_AMOUNT = new BigDecimal("10000000000000");
+
+    boolean tooBig(BigDecimal v) {
+        return v != null && v.abs().compareTo(MAX_AMOUNT) > 0;
+    }
+
     String plain(BigDecimal v) {
         BigDecimal s = v.stripTrailingZeros();
         return (s.signum() == 0 ? BigDecimal.ZERO : s).toPlainString();
@@ -207,6 +228,13 @@ public class AddTransactionActivity extends AppCompatActivity {
             if (i != from) toAccounts.add(accounts.get(i));
         }
         setItems(toSpinner, accountNames(toAccounts));
+        if (editing != null
+                && pendingToId != 0
+                && accountSpinner.getSelectedItemPosition() == editAccountPos) {
+            for (int i = 0; i < toAccounts.size(); i++) {
+                if (toAccounts.get(i).id == pendingToId) toSpinner.setSelection(i);
+            }
+        }
     }
 
     // The fee only exists for banks, exchange offices (cash) have it inside the rate
@@ -233,7 +261,7 @@ public class AddTransactionActivity extends AppCompatActivity {
 
     // The rate always reads "1 of the pricier currency = X of the cheaper one"
     boolean giveIsBase() {
-        return giveCurrency().rateToTry >= receiveCurrency().rateToTry;
+        return giveCurrency().rate >= receiveCurrency().rate;
     }
 
     BigDecimal impliedRate(BigDecimal give, BigDecimal get) {
@@ -289,15 +317,22 @@ public class AddTransactionActivity extends AppCompatActivity {
     // ---------- date ----------
 
     void showDate() {
-        dateButton.setText(DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault())
-                .format(date.getTime()));
+        dateButton.setText(
+                DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.ENGLISH)
+                        .format(date.getTime()));
     }
 
     void pickDate() {
-        new DatePickerDialog(this, (view, y, m, d) -> {
-            date.set(y, m, d);
-            showDate();
-        }, date.get(Calendar.YEAR), date.get(Calendar.MONTH), date.get(Calendar.DAY_OF_MONTH)).show();
+        new DatePickerDialog(
+                        this,
+                        (view, y, m, d) -> {
+                            date.set(y, m, d);
+                            showDate();
+                        },
+                        date.get(Calendar.YEAR),
+                        date.get(Calendar.MONTH),
+                        date.get(Calendar.DAY_OF_MONTH))
+                .show();
     }
 
     // ---------- save ----------
@@ -307,8 +342,16 @@ public class AddTransactionActivity extends AppCompatActivity {
         if (accountPos < 0) return;
         DbHelper.Account account = accounts.get(accountPos);
 
-        BigDecimal amt = parse(amount);
-        if (amt == null || minor(amt) <= 0) {
+                BigDecimal amt = parse(amount);
+        if (amt == null) {
+            toast(R.string.err_amount);
+            return;
+        }
+        if (tooBig(amt)) {
+            toast(R.string.err_too_big);
+            return;
+        }
+        if (minor(amt) <= 0) {
             toast(R.string.err_amount);
             return;
         }
@@ -340,8 +383,14 @@ public class AddTransactionActivity extends AppCompatActivity {
                 if (!fillExchange(t, amt)) return;
         }
 
-        db.addTransaction(t);
-        toast(R.string.saved);
+        if (editing != null) {
+            t.id = editing.id;
+            t.debtId = editing.debtId;
+            db.updateTransaction(t);
+        } else {
+            db.addTransaction(t);
+        }
+        Toast.makeText(getApplicationContext(),R.string.saved,Toast.LENGTH_SHORT).show();
         finish();
     }
 
@@ -351,7 +400,15 @@ public class AddTransactionActivity extends AppCompatActivity {
             return false;
         }
         BigDecimal get = parse(getAmount);
-        if (get == null || minor(get) <= 0) {
+        if (get == null) {
+            toast(R.string.err_get);
+            return false;
+        }
+        if (tooBig(get)) {
+            toast(R.string.err_too_big);
+            return false;
+        }
+        if (minor(get) <= 0) {
             toast(R.string.err_get);
             return false;
         }
@@ -367,6 +424,72 @@ public class AddTransactionActivity extends AppCompatActivity {
         if (groupFee.getVisibility() == View.VISIBLE && f != null && f.signum() > 0) {
             t.fee = minor(f);
         }
+        if (groupFee.getVisibility() == View.VISIBLE && tooBig(f)) {
+            toast(R.string.err_too_big);
+            return false;
+        }
         return true;
+    }
+    // While editing, keep archived accounts/currencies that this transaction already uses
+    List<DbHelper.Account> accountsForEdit(DbHelper.Tx t) {
+        List<DbHelper.Account> list = new ArrayList<>();
+        for (DbHelper.Account a : db.getAccounts(true)) {
+            if (!a.archived || a.id == t.accountId || a.id == t.toAccountId) list.add(a);
+        }
+        return list;
+    }
+
+    List<DbHelper.Currency> currenciesForEdit(DbHelper.Tx t) {
+        List<DbHelper.Currency> list = new ArrayList<>();
+        for (DbHelper.Currency c : db.getAllCurrencies()) {
+            if (!c.archived || c.code.equals(t.currency) || c.code.equals(t.toCurrency)) {
+                list.add(c);
+            }
+        }
+        return list;
+    }
+
+    int indexOfAccount(long id) {
+        for (int i = 0; i < accounts.size(); i++) if (accounts.get(i).id == id) return i;
+        return -1;
+    }
+
+    int indexOfCurrency(String code) {
+        for (int i = 0; i < currencies.size(); i++) {
+            if (currencies.get(i).code.equals(code)) return i;
+        }
+        return 0;
+    }
+
+    // Fills every field from the transaction being edited
+    void prefill() {
+        DbHelper.Tx t = editing;
+        int typePos = SPEND;
+        if (t.type.equals(DbHelper.INCOME)) typePos = RECEIVE;
+        else if (t.type.equals(DbHelper.EXCHANGE)) typePos = EXCHANGE;
+        else if (t.type.equals(DbHelper.TRANSFER)) typePos = TRANSFER;
+
+        editAccountPos = indexOfAccount(t.accountId);
+        pendingToId = t.toAccountId;
+
+        typeSpinner.setSelection(typePos);
+        if (editAccountPos >= 0) accountSpinner.setSelection(editAccountPos);
+        refreshToList();
+        currencySpinner.setSelection(indexOfCurrency(t.currency));
+        if (t.toCurrency != null) getCurrencySpinner.setSelection(indexOfCurrency(t.toCurrency));
+
+        setSilently(amount, plain(BigDecimal.valueOf(t.amount, 2)));
+        if (t.type.equals(DbHelper.EXCHANGE)) {
+            setSilently(getAmount, plain(BigDecimal.valueOf(t.toAmount, 2)));
+            if (t.rate > 0) setSilently(rate, plain(BigDecimal.valueOf(t.rate)));
+            if (t.fee > 0) setSilently(fee, plain(BigDecimal.valueOf(t.fee, 2)));
+        }
+        if (t.note != null) setSilently(note, t.note);
+        try {
+            date.setTime(new SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(t.date));
+        } catch (ParseException ignored) {
+        }
+        ((Button) findViewById(R.id.save)).setText(R.string.save_changes);
+        ((TextView) findViewById(R.id.screen_title)).setText(R.string.title_edit_transaction);
     }
 }

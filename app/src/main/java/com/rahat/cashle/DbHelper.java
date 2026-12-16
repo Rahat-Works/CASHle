@@ -16,11 +16,11 @@ import java.util.Map;
 public class DbHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "cashle.db";
-    private static final int DB_VERSION = 5;
+    private static final int DB_VERSION = 6;
 
     // Adds sample accounts and transactions on the very first launch.
     // Set to false for an empty start (then clear the app's storage once).
-    private static final boolean SEED_SAMPLE_DATA = true;
+    private static final boolean SEED_SAMPLE_DATA = false;
 
     public static final String INCOME = "INCOME";
     public static final String EXPENSE = "EXPENSE";
@@ -48,7 +48,7 @@ public class DbHelper extends SQLiteOpenHelper {
     public static class Currency {
         public String code;
         public String symbol;
-        public double rateToTry; // value of 1 unit in the MAIN currency (name is historical)
+        public double rate; // value of 1 unit in the MAIN currency (name is historical)
         public boolean archived;
     }
 
@@ -104,7 +104,7 @@ public class DbHelper extends SQLiteOpenHelper {
                         + " archived INTEGER NOT NULL DEFAULT 0)");
         db.execSQL(
                 "CREATE TABLE currencies (code TEXT PRIMARY KEY,"
-                        + " symbol TEXT NOT NULL, rate_to_try REAL NOT NULL,"
+                        + " symbol TEXT NOT NULL, rate REAL NOT NULL,"
                         + " archived INTEGER NOT NULL DEFAULT 0)");
         db.execSQL(
                 "CREATE TABLE transactions (id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -137,21 +137,40 @@ public class DbHelper extends SQLiteOpenHelper {
         } else if (oldVersion < 5) {
             db.execSQL("ALTER TABLE debts ADD COLUMN paid INTEGER NOT NULL DEFAULT 0");
         }
+        if (oldVersion < 6) {
+            db.execSQL("ALTER TABLE currencies RENAME TO currencies_old");
+            db.execSQL(
+                    "CREATE TABLE currencies (code TEXT PRIMARY KEY,"
+                            + " symbol TEXT NOT NULL, rate REAL NOT NULL,"
+                            + " archived INTEGER NOT NULL DEFAULT 0)");
+            db.execSQL(
+                    "INSERT INTO currencies (code, symbol, rate, archived)"
+                            + " SELECT code, symbol, rate_to_try, archived"
+                            + " FROM currencies_old ORDER BY rowid");
+            db.execSQL("DROP TABLE currencies_old");
+        }
     }
 
     private void seed(SQLiteDatabase db) {
         insertCurrency(db, "TRY", "₺", 1.0);
-        insertCurrency(db, "EUR", "€", 50.0); // placeholder rate
-        insertCurrency(db, "USD", "$", 43.0); // placeholder rate
+
+        putSetting(db, "main_currency", DEFAULT_MAIN_CURRENCY);
+        putSetting(db, "display_currency", DEFAULT_MAIN_CURRENCY);
+        putSetting(db, "daily_limit", "0");
+        putSetting(db, "weekly_limit", "0");
+        putSetting(db, "monthly_limit", "0");
+
+        long cash = insertAccount(db, "Cash", true);
+        if (!SEED_SAMPLE_DATA) return;
+
+        insertCurrency(db, "EUR", "€", 55.17); // placeholder rate
+        insertCurrency(db, "USD", "$", 50.99); // placeholder rate
 
         putSetting(db, "main_currency", DEFAULT_MAIN_CURRENCY);
         putSetting(db, "display_currency", DEFAULT_MAIN_CURRENCY);
         putSetting(db, "daily_limit", "40000");
         putSetting(db, "weekly_limit", "280000");
         putSetting(db, "monthly_limit", "1200000");
-
-        long cash = insertAccount(db, "Cash", true);
-        if (!SEED_SAMPLE_DATA) return;
 
         long bankA = insertAccount(db, "Bank A", false);
         long bankB = insertAccount(db, "Bank B", false);
@@ -218,7 +237,7 @@ public class DbHelper extends SQLiteOpenHelper {
         ContentValues cv = new ContentValues();
         cv.put("code", code);
         cv.put("symbol", symbol);
-        cv.put("rate_to_try", rate);
+        cv.put("rate", rate);
         return db.insert("currencies", null, cv);
     }
 
@@ -229,7 +248,7 @@ public class DbHelper extends SQLiteOpenHelper {
         db.insertWithOnConflict("settings", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
     }
 
-    private static long insertTx(SQLiteDatabase db, Tx t) {
+    private static ContentValues txValues(Tx t) {
         ContentValues cv = new ContentValues();
         cv.put("type", t.type);
         cv.put("date", t.date);
@@ -253,7 +272,33 @@ public class DbHelper extends SQLiteOpenHelper {
         else cv.putNull("debt_id");
         if (t.note != null) cv.put("note", t.note);
         else cv.putNull("note");
-        return db.insert("transactions", null, cv);
+        return cv;
+    }
+
+    private static long insertTx(SQLiteDatabase db, Tx t) {
+        return db.insert("transactions", null, txValues(t));
+    }
+
+    // Edits a transaction in place: same id, no delete and re-add
+    public void updateTransaction(Tx t) {
+        getWritableDatabase()
+                .update("transactions", txValues(t), "id = ?", new String[] {String.valueOf(t.id)});
+    }
+
+    public Tx getTransaction(long id) {
+        Cursor c =
+                getReadableDatabase()
+                        .query(
+                                "transactions",
+                                null,
+                                "id = ?",
+                                new String[] {String.valueOf(id)},
+                                null,
+                                null,
+                                null);
+        Tx t = c.moveToFirst() ? readTx(c) : null;
+        c.close();
+        return t;
     }
 
     private static Tx readTx(Cursor c) {
@@ -313,13 +358,13 @@ public class DbHelper extends SQLiteOpenHelper {
 
     // ---------- currencies ----------
 
-    public long addCurrency(String code, String symbol, double rateToTry) {
-        return insertCurrency(getWritableDatabase(), code, symbol, rateToTry);
+    public long addCurrency(String code, String symbol, double rate) {
+        return insertCurrency(getWritableDatabase(), code, symbol, rate);
     }
 
-    public void setRate(String code, double rateToTry) {
+    public void setRate(String code, double rate) {
         ContentValues cv = new ContentValues();
-        cv.put("rate_to_try", rateToTry);
+        cv.put("rate", rate);
         getWritableDatabase().update("currencies", cv, "code = ?", new String[] {code});
     }
 
@@ -341,7 +386,7 @@ public class DbHelper extends SQLiteOpenHelper {
             Currency cur = new Currency();
             cur.code = c.getString(c.getColumnIndexOrThrow("code"));
             cur.symbol = c.getString(c.getColumnIndexOrThrow("symbol"));
-            cur.rateToTry = c.getDouble(c.getColumnIndexOrThrow("rate_to_try"));
+            cur.rate = c.getDouble(c.getColumnIndexOrThrow("rate"));
             cur.archived = c.getInt(c.getColumnIndexOrThrow("archived")) == 1;
             list.add(cur);
         }
@@ -371,6 +416,24 @@ public class DbHelper extends SQLiteOpenHelper {
         getWritableDatabase().delete("transactions", "id = ?", new String[] {String.valueOf(id)});
     }
 
+    // Empty note is stored as NULL
+    public void updateTransactionNote(long id, String note) {
+        ContentValues cv = new ContentValues();
+        String n = note == null ? "" : note.trim();
+        if (n.isEmpty()) cv.putNull("note");
+        else cv.put("note", n);
+        getWritableDatabase()
+                .update("transactions", cv, "id = ?", new String[] {String.valueOf(id)});
+    }
+
+    // date format: yyyy-MM-dd
+    public void updateTransactionDate(long id, String date) {
+        ContentValues cv = new ContentValues();
+        cv.put("date", date);
+        getWritableDatabase()
+                .update("transactions", cv, "id = ?", new String[] {String.valueOf(id)});
+    }
+
     public List<Tx> getRecent(int limit) {
         List<Tx> list = new ArrayList<>();
         Cursor c =
@@ -384,6 +447,16 @@ public class DbHelper extends SQLiteOpenHelper {
                                 null,
                                 "date DESC, id DESC",
                                 String.valueOf(limit));
+        while (c.moveToNext()) list.add(readTx(c));
+        c.close();
+        return list;
+    }
+
+    public List<Tx> getAllTransactions() {
+        List<Tx> list = new ArrayList<>();
+        Cursor c =
+                getReadableDatabase()
+                        .query("transactions", null, null, null, null, null, "date DESC, id DESC");
         while (c.moveToNext()) list.add(readTx(c));
         c.close();
         return list;
@@ -445,10 +518,10 @@ public class DbHelper extends SQLiteOpenHelper {
         double tryValue = 0;
         for (Map.Entry<String, Long> e : getTotals().entrySet()) {
             Currency cur = rates.get(e.getKey());
-            if (cur != null) tryValue += e.getValue() / 100.0 * cur.rateToTry;
+            if (cur != null) tryValue += e.getValue() / 100.0 * cur.rate;
         }
         Currency target = rates.get(displayCode);
-        return target == null ? tryValue : tryValue / target.rateToTry;
+        return target == null ? tryValue : tryValue / target.rate;
     }
 
     // Spending between two dates (inclusive), converted to TRY, major units.
@@ -456,13 +529,50 @@ public class DbHelper extends SQLiteOpenHelper {
     public double getSpentMain(String fromDate, String toDate) {
         String sql =
                 "SELECT SUM((CASE WHEN t.type = 'EXPENSE' THEN t.amount ELSE 0 END"
-                        + " + COALESCE(t.fee, 0)) * c.rate_to_try) / 100.0 FROM transactions t"
+                        + " + COALESCE(t.fee, 0)) * c.rate) / 100.0 FROM transactions t"
                         + " JOIN currencies c ON c.code = t.currency"
                         + " WHERE t.type IN ('EXPENSE','EXCHANGE') AND t.debt_id IS NULL AND t.date BETWEEN ? AND ?";
         Cursor c = getReadableDatabase().rawQuery(sql, new String[] {fromDate, toDate});
         double sum = c.moveToFirst() ? c.getDouble(0) : 0;
         c.close();
         return sum;
+    }
+
+    // Key: yyyy-MM-dd, value: daily spending converted to main currency (major units), skipping
+    // debts
+    public Map<String, Double> getDailySpentForMonth(String yearMonth) {
+        Map<String, Double> map = new HashMap<>();
+        String sql =
+                "SELECT t.date, SUM((CASE WHEN t.type = 'EXPENSE' THEN t.amount ELSE 0 END"
+                        + " + COALESCE(t.fee, 0)) * c.rate) / 100.0"
+                        + " FROM transactions t"
+                        + " JOIN currencies c ON c.code = t.currency"
+                        + " WHERE t.type IN ('EXPENSE','EXCHANGE') AND t.debt_id IS NULL"
+                        + " AND t.date LIKE ?"
+                        + " GROUP BY t.date";
+        Cursor c = getReadableDatabase().rawQuery(sql, new String[] {yearMonth + "%"});
+        while (c.moveToNext()) map.put(c.getString(0), c.getDouble(1));
+        c.close();
+        return map;
+    }
+
+    // Key: yyyy-MM-dd, value: daily net change (income - expense - exchange fees) in main currency
+    public Map<String, Double> getDailyNetForMonth(String yearMonth) {
+        Map<String, Double> map = new HashMap<>();
+        String sql =
+                "SELECT t.date, SUM((CASE"
+                        + " WHEN t.type = 'INCOME' THEN t.amount"
+                        + " WHEN t.type = 'EXPENSE' THEN -t.amount"
+                        + " WHEN t.type = 'EXCHANGE' THEN -COALESCE(t.fee, 0)"
+                        + " ELSE 0 END) * c.rate) / 100.0"
+                        + " FROM transactions t"
+                        + " JOIN currencies c ON c.code = t.currency"
+                        + " WHERE t.date LIKE ?"
+                        + " GROUP BY t.date";
+        Cursor c = getReadableDatabase().rawQuery(sql, new String[] {yearMonth + "%"});
+        while (c.moveToNext()) map.put(c.getString(0), c.getDouble(1));
+        c.close();
+        return map;
     }
 
     // Nonzero balances of one account, by currency (minor units)
@@ -624,6 +734,12 @@ public class DbHelper extends SQLiteOpenHelper {
         return getSetting("main_currency", DEFAULT_MAIN_CURRENCY);
     }
 
+    public void updateCurrencyRate(String code, double rate) {
+        ContentValues cv = new ContentValues();
+        cv.put("rate", rate);
+        getWritableDatabase().update("currencies", cv, "code = ?", new String[] {code});
+    }
+
     // Makes `code` the main currency. All rates and limits are rebased so values stay the same.
     public void setMainCurrency(String code) {
         String oldMain = getMainCurrency();
@@ -631,12 +747,12 @@ public class DbHelper extends SQLiteOpenHelper {
 
         double newRate = 0;
         List<Currency> all = getAllCurrencies();
-        for (Currency c : all) if (c.code.equals(code)) newRate = c.rateToTry;
+        for (Currency c : all) if (c.code.equals(code)) newRate = c.rate;
         if (newRate <= 0) return;
 
         Map<String, Double> rebased = new HashMap<>();
         for (Currency c : all) {
-            rebased.put(c.code, c.code.equals(code) ? 1.0 : c.rateToTry / newRate);
+            rebased.put(c.code, c.code.equals(code) ? 1.0 : c.rate / newRate);
         }
 
         SQLiteDatabase w = getWritableDatabase();

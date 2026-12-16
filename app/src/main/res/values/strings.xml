@@ -102,7 +102,6 @@
     <string name="debt_account_q">Did the money come from or go to one of your accounts?</string>
     <string name="debt_account_no">No, just note it</string>
     <string name="debt_paid_account_q">Was it paid into or out of one of your accounts?</string>
-    <string name="debt_mark_paid">Mark as paid</string>
     <string name="debt_write_off">Write off</string>
     <string name="debt_write_off_msg">Let\'s be honest, you saw this coming. It will be marked as written off.</string>
     <string name="debt_delete">Delete</string>
@@ -117,4 +116,106 @@
         name="title_balances"
         translatable="false">BALAN€ES</string>
     <string name="balances_total">TOTAL</string>
+    <string name="cal_empty_day">No transactions on this day</string>
+    <string name="title_calendar">Calendar</string>
+    <string name="cal_delete">Delete</string>
+    <string name="cal_debt_linked">This transaction belongs to a debt. Manage it from the Debts screen.</string>
+    <string name="recent_today">Today</string>
+    <string name="recent_lent">Lent to %1$s</string>
+    <string name="recent_paid_me">%1$s paid back</string>
+    <string name="recent_borrowed">Borrowed from %1$s</string>
+    <string name="recent_paid_back">Paid back %1$s</string>
+    <string name="settings_preferences">Preferences</string>
+    <string name="title_history">All transactions</string>
+    <string name="history_sort">Sort by</string>
+    <string name="history_filter_time">Time period</string>
+    <string name="history_filter_type">Transaction type</string>
+    <string name="history_all_types">All types</string>
+    <string name="history_count">Transactions: %1$d</string>
+    <string name="history_no_match">No transactions match these filters</string>
+    <string-array name="history_sorts">
+        <item>Newest first</item>
+        <item>Oldest first</item>
+        <item>Largest amount</item>
+        <item>Smallest amount</item>
+    </string-array>
+    <string-array name="history_ranges">
+        <item>All time</item>
+        <item>Last 7 days</item>
+        <item>Last 30 days</item>
+        <item>This month</item>
+        <item>Last 3 months</item>
+        <item>Last year</item>
+    </string-array>
+    <string name="tx_fee">fee %1$s</string>
+    <string name="rates_title">Rates</string>
+    <string name="rates_refresh">Refresh rates</string>
+    <string name="rates_last_update">Last update: %1$s</string>
+    <string name="rates_never">--/--/---- --:--</string>
+    <string name="backup_export">Back up now</string>
+    <string name="backup_restore">Restore from file</string>
+    <string name="backup_folder_change">Change backup folder</string>
+    <string name="backup_folder">Folder: %1$s</string>
+    <string name="backup_folder_none">Folder: not chosen yet</string>
+    <string name="backup_last">Last backup: %1$s</string>
+    <string name="backup_last_never">Last backup: never</string>
+    <string name="backup_done">Backup saved</string>
+    <string name="backup_restored">Data restored</string>
+    <string name="backup_restore_title">Restore backup?</string>
+    <string name="backup_restore_confirm">This replaces ALL current data with the backup from %1$s (%2$d accounts, %3$d transactions, %4$d debts, %5$d currencies). This cannot be undone.</string>
+    <string name="backup_restore_action">Replace data</string>
+    <string name="backup_err_io">Could not read or write the file.</string>
+    <string name="backup_err_invalid">This file is not a valid backup.</string>
+    <string name="backup_err_not_cashle">This is not a Cashle backup file.</string>
+    <string name="backup_err_newer">This backup was made by a newer version of Cashle. Please update the app.</string>
+    <string name="backup_err_inconsistent">The backup file is damaged or inconsistent. Nothing was changed.</string>
+    <string name="err_too_big">Amount is too large (maximum 10 trillion)</string>
+    <string name="tx_edit_note">Edit note</string>
+    <string name="tx_change_date">Change date</string>
+    <string name="tx_delete">Delete</string>
+    <string name="tx_delete_debt">Delete (manage in Debts)</string>
+    <string name="tx_delete_debt_hint">This transaction belongs to a debt. Delete or change it from the Debts screen.</string>
+    <string name="tx_delete_title">Delete transaction?</string>
+    <string name="tx_delete_message">%1$s\n\nThis cannot be undone.</string>
+    <string name="tx_deleted">Transaction deleted</string>
+    <string name="tx_note_hint">Note</string>
+    <string name="tx_edit">Edit</string>
+    <string name="save_changes">Save changes</string>
+    <string name="title_edit_transaction">Edit transaction</string>
+    <string name="backup_up_to_date">Backup is already up to date</string>
+    <string name="num_suffix_k">K</string>
+    <string name="num_suffix_m">M</string>
+    <string name="num_suffix_b">B</string>
+    <string name="num_suffix_t">T</string>
+    <string name="numfmt_title">Number format</string>
+    <string name="numfmt_off">Full numbers</string>
+    <string name="numfmt_k">Shorten from thousands (K)</string>
+    <string name="numfmt_m">Shorten from millions (M)</string>
+    <string name="numfmt_b">Shorten from billions (B)</string>
+    <string name="rates_update_failed">Could not update rates</string>
+    <string name="btn_debts">Debts</string>
+    <string name="btn_limits">Limits</string>
+    <string name="manage_banks">Manage banks</string>
+    <string name="manage_currencies">Manage currencies</string>
+    <string name="balances_manage">Manage</string>
+    <string name="numfmt_preview">Preview</string>
+    <string name="numfmt_card_short">Shortened</string>
+    <string name="numfmt_from_row">From %1$s</string>
+    <string name="numfmt_custom">Custom: the places below don\'t all share one setting</string>
+    <string name="numfmt_options">Options</string>
+    <string name="numfmt_decimals">Decimals when shortened</string>
+    <string name="numfmt_tilde">Mark rounded numbers with ~</string>
+    <string name="numfmt_on">On</string>
+    <string name="numfmt_chip_off">Off</string>
+    <string name="numfmt_surfaces">Each place on its own</string>
+    <string name="numfmt_s_networth">Net worth</string>
+    <string name="numfmt_s_bars">Spending bars</string>
+    <string name="numfmt_s_transactions">Transactions</string>
+    <string name="numfmt_s_calendar">Calendar days</string>
+    <string name="numfmt_s_balances">Balances</string>
+    <string name="numfmt_s_rates">Exchange rates</string>
+    <string name="numfmt_s_debts">Debts</string>
+    <string name="numfmt_reset">Reset to defaults</string>
+    <string name="numfmt_exact">Exact amount</string>
+
 </resources>

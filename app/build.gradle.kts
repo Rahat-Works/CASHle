@@ -1,6 +1,5 @@
-
-import java.util.Properties
 import java.io.FileInputStream
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -13,27 +12,35 @@ if (keystorePropsFile.exists()) {
     keystoreProps.load(FileInputStream(keystorePropsFile))
 }
 
-val hasValidSigningProps = keystorePropsFile.exists().also { exists ->
-    if (exists) {
-        FileInputStream(keystorePropsFile).use { keystoreProps.load(it) }
-    }
-}.let {
-    listOf("storeFile", "storePassword", 
-            "keyAlias", "keyPassword").all { key ->
-        keystoreProps[key] != null
-    }
-}
-
+val hasValidSigningProps =
+    keystorePropsFile
+        .exists()
+        .also { exists ->
+            if (exists) {
+                FileInputStream(keystorePropsFile).use { keystoreProps.load(it) }
+            }
+        }
+        .let {
+            listOf(
+                    "storeFile",
+                    "storePassword",
+                    "keyAlias",
+                    "keyPassword",
+                )
+                .all { key ->
+                    keystoreProps[key] != null
+                }
+        }
 
 android {
     namespace = "com.rahat.cashle"
-    compileSdk = 36 
-    
+    compileSdk = 36
+
     // disable linter
     lint {
         checkReleaseBuilds = false
     }
-        
+
     signingConfigs {
         if (hasValidSigningProps) {
             create("release") {
@@ -47,19 +54,19 @@ android {
 
     defaultConfig {
         applicationId = "com.rahat.cashle"
-        minSdk = 21 
-        targetSdk = 36  
-        versionCode = 3
-        versionName = "1.2.0"
-        
-        vectorDrawables { 
+        minSdk = 21
+        targetSdk = 36
+        versionCode = 4
+        versionName = "1.3.0"
+
+        vectorDrawables {
             useSupportLibrary = true
         }
     }
-    
+
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17 
-        targetCompatibility = JavaVersion.VERSION_17 
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     buildTypes {
@@ -68,13 +75,15 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
             isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 
     buildFeatures {
         viewBinding = true
-        
     }
     packaging {
         resources {
@@ -83,13 +92,19 @@ android {
 
             // The part below is only needed for compose builds.
             // This packaging block is required to solve interdependency conflicts.
-            // They arise only when using local maven repo, so I suppose online repos have some way of solving such issues.
+            // They arise only when using local maven repo, so I suppose online repos have some way
+            // of solving such issues.
 
-            // Caused by: com.android.builder.merge.DuplicateRelativeFileException: 4 files found with path 'commonMain/default/linkdata/module' from inputs:
-            // - AndroidIDE\libs_source\gradle\localMvnRepository\androidx\collection\collection\1.4.2\collection-1.4.2.jar
-            // - AndroidIDE\libs_source\gradle\localMvnRepository\androidx\lifecycle\lifecycle-common\2.8.7\lifecycle-common-2.8.7.jar
-            // - AndroidIDE\libs_source\gradle\localMvnRepository\androidx\annotation\annotation\1.8.1\annotation-1.8.1.jar
-            // - AndroidIDE\libs_source\gradle\localMvnRepository\org\jetbrains\kotlinx\kotlinx-coroutines-core\1.7.3\kotlinx-coroutines-core-1.7.3.jar
+            // Caused by: com.android.builder.merge.DuplicateRelativeFileException: 4 files found
+            // with path 'commonMain/default/linkdata/module' from inputs:
+            // -
+            // AndroidIDE\libs_source\gradle\localMvnRepository\androidx\collection\collection\1.4.2\collection-1.4.2.jar
+            // -
+            // AndroidIDE\libs_source\gradle\localMvnRepository\androidx\lifecycle\lifecycle-common\2.8.7\lifecycle-common-2.8.7.jar
+            // -
+            // AndroidIDE\libs_source\gradle\localMvnRepository\androidx\annotation\annotation\1.8.1\annotation-1.8.1.jar
+            // -
+            // AndroidIDE\libs_source\gradle\localMvnRepository\org\jetbrains\kotlinx\kotlinx-coroutines-core\1.7.3\kotlinx-coroutines-core-1.7.3.jar
             // And some others.
             resources.pickFirsts.add("nonJvmMain/default/linkdata/package_androidx/0_androidx.knm")
             resources.pickFirsts.add("nonJvmMain/default/linkdata/root_package/0_.knm")
@@ -109,14 +124,14 @@ android {
             resources.merges.add("nativeMain/default/manifest")
         }
     }
-    
+
     configurations.all {
         resolutionStrategy {
             // Force the use of Kotlin stdlib 1.9.22 for all modules
             force("org.jetbrains.kotlin:kotlin-stdlib:2.3.21")
             force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.3.21")
             force("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.3.21")
-    
+
             // Force specific AndroidX versions to avoid conflicts
             force("androidx.collection:collection:1.4.2")
             force("androidx.annotation:annotation:1.8.1")
@@ -131,12 +146,7 @@ tasks.withType<JavaCompile> {
     options.compilerArgs.add("-Xlint:deprecation")
 }
 
- 
-
-
 dependencies {
-
-
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.android.material)
